@@ -72,7 +72,8 @@ export function jungle(scene:T.Scene){
  const trunks=new T.InstancedMesh(trunkGeo,bark,300);
  const roots=new T.InstancedMesh(rootGeo,bark,1200);
  const crowns=new T.InstancedMesh(crownGeo,leaf,1800);
- const blades=new T.InstancedMesh(bladeGeo,leaf,4800);
+ const grassMaterial=new T.MeshStandardMaterial({color:0x73934b,roughness:.95,side:T.DoubleSide,emissive:0x34451b,emissiveIntensity:.12});
+ const blades=new T.InstancedMesh(bladeGeo,grassMaterial,14400);
  const dummy=new T.Object3D();const color=new T.Color();
  let nt=0,nr=0,nc=0,nb=0;
  const put=(mesh:T.InstancedMesh,index:number,x:number,y:number,z:number,sx:number,sy:number,sz:number,rx=0,ry=0,rz=0)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);};
@@ -84,10 +85,10 @@ export function jungle(scene:T.Scene){
   for(let j=0;j<4;j++){const angle=a+j*Math.PI/2;put(roots,nr++,x+Math.cos(angle)*.55,.38,z+Math.sin(angle)*.55,.9,1.45,.9,0,-angle,1.05);}
   for(let j=0;j<6;j++){const angle=a+j*2.4;put(crowns,nc,x+Math.cos(angle)*1.4,h+(rand()-.5)*2,z+Math.sin(angle)*1.4,1.6+rand()*1.5,.7+rand()*1.1,1.6+rand()*1.5,0,angle,0);crowns.setColorAt(nc++,color.setHSL(.23+rand()*.09,.35+rand()*.25,.28+rand()*.24));}
  }
- for(let i=0;i<800;i++){
+ for(let i=0;i<2400;i++){
   const x=(rand()-.5)*180,z=(rand()-.5)*180;if(!clear(x,z))continue;
-  const size=.45+rand()*1.2;
-  for(let j=0;j<6;j++){put(blades,nb,x,.03,z,size*.45,size,1,.65+j%2*.25,j*Math.PI/3,0);blades.setColorAt(nb++,color.setHSL(.22+rand()*.1,.55,.32+rand()*.2));}
+  const size=.08+rand()*.32;
+  for(let j=0;j<6;j++){put(blades,nb,x+Math.cos(j*2.4)*.055,.015,z+Math.sin(j*2.4)*.055,size*.12,size,.35,.18+j%3*.12,j*2.4,0);blades.setColorAt(nb++,color.setHSL(.22+rand()*.1,.55,.32+rand()*.2));}
  }
  const palms=new T.InstancedMesh(trunkGeo,bark,90);
  const fronds=new T.InstancedMesh(bladeGeo,leaf,900);
@@ -103,8 +104,8 @@ export function jungle(scene:T.Scene){
  }
  for(let i=0;i<225;i++){
   const x=(rand()-.5)*180,z=(rand()-.5)*180;if(!clear(x,z))continue;
-  const size=.7+rand()*.9;
-  for(let j=0;j<8;j++){put(ferns,ng,x,.04,z,size*.34,size,1,.85+j%2*.25,j*Math.PI/4,0);ferns.setColorAt(ng++,color.setHSL(.26,.6,.32+rand()*.17));}
+  const size=.45+rand()*.65;
+  for(let j=0;j<8;j++){put(ferns,ng,x,.04,z,size*.19,size,.65,.65+j%2*.25,j*Math.PI/4,0);ferns.setColorAt(ng++,color.setHSL(.26,.6,.32+rand()*.17));}
  }
  const wind={value:0};
  const transmission={value:.45};
