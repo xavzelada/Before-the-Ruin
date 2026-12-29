@@ -14,7 +14,7 @@ export const technologies:Technology[]=[
 export class Research {
  unlocked=new Set<string>();
  constructor(private economy:Economy){}
- available(t:Technology){return !this.unlocked.has(t.id)&&t.requires.every(id=>this.unlocked.has(id))&&this.economy.coins>=t.coins&&Object.entries(t.materials).every(([m,n])=>this.economy.inventory[m as Material]>=n);}
- unlock(id:string){const t=technologies.find(t=>t.id===id);if(!t||!this.available(t))return false;this.economy.coins-=t.coins;for(const [m,n] of Object.entries(t.materials))this.economy.inventory[m as Material]-=n;this.unlocked.add(id);return true;}
+ available(t:Technology){return !this.unlocked.has(t.id)&&(this.economy.sandbox|| (t.requires.every(id=>this.unlocked.has(id))&&this.economy.coins>=t.coins&&Object.entries(t.materials).every(([m,n])=>this.economy.inventory[m as Material]>=n)));}
+ unlock(id:string){const t=technologies.find(t=>t.id===id);if(!t||!this.available(t))return false;if(!this.economy.sandbox){this.economy.coins-=t.coins;for(const [m,n] of Object.entries(t.materials))this.economy.inventory[m as Material]-=n;}this.unlocked.add(id);return true;}
 }
 
