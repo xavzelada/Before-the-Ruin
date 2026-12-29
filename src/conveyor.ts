@@ -178,7 +178,7 @@ export class Conveyors {
     const stack=[target],seen=new Set<Belt|Junction>();let full=false,incompatible=false;
     while(stack.length){
       const t=stack.pop()!;
-      if(t.kind==='warehouse'){if(t.storage.warehouse.used<t.storage.warehouse.capacity)return 'open';full=true;}
+      if(t.kind==='warehouse'){if(!t.storage.warehouse.accepts(material))continue;if(t.storage.warehouse.used<t.storage.warehouse.capacity)return 'open';full=true;}
       else if(t.kind==='machine'){
         if(!hasInput(t.machine)||recipeFor(t.machine).input!==material)incompatible=true;
         else if(t.machine.input>=capacity(t.machine))full=true;
@@ -210,7 +210,7 @@ export class Conveyors {
     const occupied=new Set(this.belts.filter(b=>b.item));
     const occupiedJ=new Set(this.junctions.filter(j=>j.item));
     const offers=new Map<Junction,Offer[]>();
-    const available=(t:Target,material:Material)=>t.kind==='warehouse'?t.storage.warehouse.used<t.storage.warehouse.capacity:t.kind==='belt'?!t.belt.item&&!occupied.has(t.belt):t.kind==='junction'?!t.junction.item&&!occupiedJ.has(t.junction):hasInput(t.machine)&&recipeFor(t.machine).input===material&&t.machine.input<capacity(t.machine);
+    const available=(t:Target,material:Material)=>t.kind==='warehouse'?t.storage.warehouse.accepts(material)&&t.storage.warehouse.used<t.storage.warehouse.capacity:t.kind==='belt'?!t.belt.item&&!occupied.has(t.belt):t.kind==='junction'?!t.junction.item&&!occupiedJ.has(t.junction):hasInput(t.machine)&&recipeFor(t.machine).input===material&&t.machine.input<capacity(t.machine);
     const send=(t:Target,material:Material,from:Position,fromBelt:boolean,commit:()=>void,progress=0)=>{
       if(!available(t,material))return;
       if(t.kind==='junction'){
