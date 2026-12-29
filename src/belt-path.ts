@@ -1,10 +1,11 @@
 import type { Belt } from './conveyor';
 
-export type Position = { x: number; z: number };
+export type Position = { x: number; z: number; y?:number };
+export const beltHeight=(b:Belt,t:number)=>(b.startHeight??0)+((b.endHeight??0)-(b.startHeight??0))*t;
 export type BeltPath = { start: Position; end: Position; control?: Position };
 export type Anchor = { position: Position; direction?: Position; label?: string; material?: string };
 export const distance = (a: Position, b: Position) => Math.hypot(a.x-b.x, a.z-b.z);
-export const at = (a: Position,b: Position,t: number): Position => ({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
+export const at = (a: Position,b: Position,t: number): Position => ({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,y:(a.y??0)+((b.y??0)-(a.y??0))*t});
 const EPS = 0.001;
 const MAX_PIECES = 160;
 export const BELT_WIDTH = .76;
@@ -23,7 +24,7 @@ function curve(b: Belt): BeltPath {
 
 export function beltPoint(b: Belt,t: number): Position {
   const p=curve(b);
-  return p.control ? at(at(p.start,p.control,t),at(p.control,p.end,t),t) : at(p.start,p.end,t);
+  return {...(p.control ? at(at(p.start,p.control,t),at(p.control,p.end,t),t) : at(p.start,p.end,t)),y:beltHeight(b,t)};
 }
 
 /** Exact tangent, including at the ends of saved curved pieces. */
@@ -80,7 +81,7 @@ export function samples(b: Belt, step=.12): Position[] {
 
 function piece(start: Position,end: Position,control?: Position): Belt {
   const mid=control?at(at(start,control,.5),at(control,end,.5),.5):at(start,end,.5);
-  return { ...mid,rotation:Math.atan2(start.z-end.z,end.x-start.x),shape:'straight',path:{start,end,...(control?{control}:{})}, item:null,progress:0 };
+  return { ...mid,startHeight:start.y??0,endHeight:end.y??0,rotation:Math.atan2(start.z-end.z,end.x-start.x),shape:'straight',path:{start,end,...(control?{control}:{})}, item:null,progress:0 };
 }
 
 /** Waypoints are ordered in the direction of transport. Only corners are rounded. */
@@ -95,7 +96,7 @@ export function buildPath(anchors: readonly Anchor[]): Belt[] | null {
   const lead=(a:Anchor,neighbor:Position,sign:number):Position=>{
     const d=a.direction!;
     const length=Math.min(1.2,distance(a.position,neighbor)/3)/Math.hypot(d.x,d.z);
-    return {x:a.position.x+sign*d.x*length,z:a.position.z+sign*d.z*length};
+    return {x:a.position.x+sign*d.x*length,z:a.position.z+sign*d.z*length,y:a.position.y??0};
   };
   if(first.direction) points.splice(1,0,lead(first,points[1],1));
   if(last.direction) points.splice(points.length-1,0,lead(last,points.at(-2)!,-1));
@@ -119,13 +120,13 @@ export function buildPath(anchors: readonly Anchor[]): Belt[] | null {
     const u=direction(a,b),v=direction(b,c);
     const dot=u.x*v.x+u.z*v.z;
     if(dot<-.85)return null; // no hairpin within a single waypoint
-    if(dot>1-1e-8){continue;}
+    if(dot>1-1e-8){line(cursor,b);cursor=b;continue;}
     const radius=Math.min(.85,distance(a,b)*.45,distance(b,c)*.45);
     const entry=at(b,a,radius/distance(a,b)),exit=at(b,c,radius/distance(b,c));
     line(cursor,entry);bend(entry,b,exit);cursor=exit;
   }
   line(cursor,points.at(-1)!);
-  return out.length>0&&out.length<=MAX_PIECES?out:null;
+  return out.length>0&&out.length<=MAX_PIECES&&out.every(validBeltElevation)?out:null;
 }
 
 export function nearestAnchor(point: Position, anchors: readonly Anchor[], radius=.85): Anchor {
@@ -152,7 +153,8 @@ export function validPath(path:readonly Belt[],existing:readonly Belt[],free:(p:
     minX:Math.min(...points.map(({p})=>p.x)),maxX:Math.max(...points.map(({p})=>p.x)),
     minZ:Math.min(...points.map(({p})=>p.z)),maxZ:Math.max(...points.map(({p})=>p.z))
   }));
-  const next=ends.map((end,i)=>starts.map((p,j)=>i!==j&&distance(end,p)<EPS?j:-1).filter(j=>j>=0));
+  const seam=(a:Position,b:Position)=>Math.hypot(distance(a,b),(a.y??0)-(b.y??0));
+  const next=ends.map((end,i)=>starts.map((p,j)=>i!==j&&seam(end,p)<EPS?j:-1).filter(j=>j>=0));
   const localGap=(i:number,j:number):number=>{
     let current=i,gap=0;
     const visited=new Set([i]);
@@ -167,7 +169,7 @@ export function validPath(path:readonly Belt[],existing:readonly Belt[],free:(p:
   };
   for(let i=existing.length;i<all.length;i++){
     const b=all[i];
-    if(i>existing.length&&distance(ends[i-1],starts[i])>=EPS)return false;
+    if(i>existing.length&&seam(ends[i-1],starts[i])>=EPS)return false;
     const tangentMatches=(from:number,to:number)=>{
       const a=beltTangent(all[from],1),c=beltTangent(all[to],0);
       return a.x*c.x+a.z*c.z>1-1e-5;
@@ -175,20 +177,21 @@ export function validPath(path:readonly Belt[],existing:readonly Belt[],free:(p:
     if(next[i].some(j=>!tangentMatches(i,j))||next.some((targets,j)=>targets.includes(i)&&!tangentMatches(j,i)))return false;
     if(!sampled[i].every(({p,d})=>free(p)&&[-1,1].every(side=>free({x:p.x-d.z*BELT_WIDTH/2*side,z:p.z+d.x*BELT_WIDTH/2*side}))))return false;
     for(let j=0;j<i;j++){
-      if(distance(starts[i],starts[j])<EPS||distance(ends[i],ends[j])<EPS)return false;
+      if(seam(starts[i],starts[j])<EPS||seam(ends[i],ends[j])<EPS)return false;
       const a=bounds[i],c=bounds[j],clearance=BELT_WIDTH-.06;
       if(a.minX-c.maxX>clearance||c.minX-a.maxX>clearance||a.minZ-c.maxZ>clearance||c.minZ-a.maxZ>clearance)continue;
       const forward=localGap(j,i),backward=localGap(i,j);
-      if(sampled[i].some(a=>sampled[j].some(c=>distance(a.p,c.p)<BELT_WIDTH-.06
+      if(sampled[i].some(a=>sampled[j].some(c=>distance(a.p,c.p)<BELT_WIDTH-.06&&Math.abs((a.p.y??0)-(c.p.y??0))<.9
         &&lengths[j]-c.s+forward+a.s>1.15
         &&lengths[i]-a.s+backward+c.s>1.15)))return false;
     }
     // Prevent a new piece from branching into an already connected endpoint.
-    if(next[i].length>1||ends.filter((p,j)=>j!==i&&distance(p,starts[i])<EPS).length>1)return false;
+    if(next[i].length>1||ends.filter((p,j)=>j!==i&&seam(p,starts[i])<EPS).length>1)return false;
   }
   return true;
 }
 
+export function validBeltElevation(b:Belt){const a=b.startHeight??0,c=b.endHeight??0;return [a,c].every(h=>Number.isFinite(h)&&h>=0&&h<=12)&&Math.abs(c-a)<=Math.min(.5,beltLength(b)*.5)+1e-6;}
 export function validStoredPath(value:unknown):value is BeltPath {
   if(!value||typeof value!=='object')return false;
   const p=value as Partial<BeltPath>;

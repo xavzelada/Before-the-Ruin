@@ -13,7 +13,7 @@ export function beltStrip(b: Belt, width=BELT_WIDTH, height=.16, offset=0): T.Bu
     for(let i=0;i<=count;i++){
       const t=arcParameter(b,i/count), p=beltPoint(b,t), d=beltTangent(b,t);
       for(const [x,y] of [corners[face],corners[(face+1)%4]]){
-        vertices.push(p.x-d.z*(x+offset),y,p.z+d.x*(x+offset));
+        vertices.push(p.x-d.z*(x+offset),y+(p.y??0),p.z+d.x*(x+offset));
       }
       if(i>0){
         const j=base+(i-1)*2;
@@ -23,7 +23,7 @@ export function beltStrip(b: Belt, width=BELT_WIDTH, height=.16, offset=0): T.Bu
   }
   for(const t of [0,1]){
     const base=vertices.length/3,p=beltPoint(b,t),d=beltTangent(b,t);
-    for(const [x,y] of corners)vertices.push(p.x-d.z*(x+offset),y,p.z+d.x*(x+offset));
+    for(const [x,y] of corners)vertices.push(p.x-d.z*(x+offset),y+(p.y??0),p.z+d.x*(x+offset));
     if(t===0)indices.push(base,base+1,base+2,base,base+2,base+3);
     else indices.push(base,base+2,base+1,base,base+3,base+2);
   }

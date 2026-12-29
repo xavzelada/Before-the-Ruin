@@ -1,14 +1,14 @@
 import {junctionCatalog,makeJunction,restoreJunction,inputs,outputs,routes,junctionPort,junctionDirection,insideJunction,isMaterial,type Junction,type JunctionKind,type Side} from './junction';
-import {advanceProgress,beltPoint,beltTangent,distance,validPath,validStoredPath,samples,BELT_WIDTH,type BeltPath,type Position} from './belt-path';
+import {advanceProgress,beltPoint,beltTangent,distance,validPath,validStoredPath,validBeltElevation,samples,BELT_WIDTH,type BeltPath,type Position} from './belt-path';
 import type {Warehouse} from './storage';
 import type {Material,Economy} from './economy';
 import {Workshop,port,beltAnchor,inputTile,outputTile,recipeFor,capacity,hasInput,type InstalledMachine} from './workshop';
 export type Shape='straight'|'left'|'right';
-export interface Belt {x:number;z:number;rotation:number;shape:Shape;item:Material|null;progress:number;path?:BeltPath}
+export interface Belt {x:number;z:number;rotation:number;shape:Shape;item:Material|null;progress:number;path?:BeltPath;startHeight?:number;endHeight?:number}
 export type Arrival={machine:InstalledMachine;material:Material;from:Position;fromBelt:boolean};
 export const beltPrice=5;
 export function point(b:Belt,output:boolean){return beltPoint(b,output?1:0);}
-const close=(a:Position,b:Position,t=.12)=>Math.hypot(a.x-b.x,a.z-b.z)<t;
+const close=(a:Position,b:Position,t=.12)=>Math.hypot(a.x-b.x,a.z-b.z,(a.y??0)-(b.y??0))<t;
 
 /** The new connection is on the 3 m footprint boundary. Existing ±1.25 m
  * ports remain valid, including original non-path belts. */
@@ -69,13 +69,14 @@ export class Conveyors {
   private junctionTargets=new Map<Junction,Map<Side,Target>>();
   private sources=new Map<InstalledMachine,Target>();
   constructor(private economy:Economy,private workshop:Workshop){}
-  buy(x:number,z:number,rotation:number,shape:Shape){
+  buy(x:number,z:number,rotation:number,shape:Shape,startHeight=0,endHeight=startHeight){
+    if(![startHeight,endHeight].every(h=>Number.isFinite(h)&&h>=0&&h<=12&&Number.isInteger(h*2))||Math.abs(endHeight-startHeight)>.5||(shape!=='straight'&&startHeight!==endHeight))return false;
     if(![x,z,rotation].every(Number.isFinite)||!['straight','left','right'].includes(shape)||(!this.economy.sandbox&&this.economy.coins<beltPrice)||this.belts.some(b=>close(b,{x,z},.8))||this.junctions.some(j=>close(j,{x,z},.8)))return false;
     if(!this.economy.sandbox)this.economy.coins-=beltPrice;
-    this.belts.push({x,z,rotation,shape,item:null,progress:0});return true;
+    this.belts.push({x,z,rotation,shape,item:null,progress:0,startHeight,endHeight});return true;
   }
   installPath(path:readonly Belt[],free:(p:Position)=>boolean){
-    if(path.some(b=>!validStoredPath(b.path)||b.item!==null||b.progress!==0)||!validPath(path,this.belts,p=>free(p)&&!this.junctions.some(j=>insideJunction(j,p)))||(!this.economy.sandbox&&this.economy.coins<path.length*beltPrice))return false;
+    if(path.some(b=>!validStoredPath(b.path)||!validBeltElevation(b)||b.item!==null||b.progress!==0)||!validPath(path,this.belts,p=>free(p)&&!this.junctions.some(j=>insideJunction(j,p)))||(!this.economy.sandbox&&this.economy.coins<path.length*beltPrice))return false;
     if(!this.economy.sandbox)this.economy.coins-=path.length*beltPrice;
     this.belts.push(...path);return true;
   }
@@ -142,7 +143,7 @@ export class Conveyors {
       if(!b&&!directJunction){
         const tile=outputTile(m);let best=.33;
         for(const candidate of this.belts){
-          if(!close(candidate,tile,1.1))continue;
+          if(!close(candidate,tile,1.1)||(candidate.startHeight??0)!==0||(candidate.endHeight??0)!==0)continue;
           const d=distance(beltPoint(candidate,nearestProgress(candidate,tile)),tile);
           if(d<best){best=d;b=candidate;}
         }
@@ -178,7 +179,7 @@ export class Conveyors {
     const stack=[target],seen=new Set<Belt|Junction>();let full=false,incompatible=false;
     while(stack.length){
       const t=stack.pop()!;
-      if(t.kind==='warehouse'){if(t.storage.warehouse.used<t.storage.warehouse.capacity)return 'open';full=true;}
+      if(t.kind==='warehouse'){if(!t.storage.warehouse.accepts(material)){incompatible=true;continue;}if(t.storage.warehouse.used<t.storage.warehouse.capacity)return 'open';full=true;}
       else if(t.kind==='machine'){
         if(!hasInput(t.machine)||recipeFor(t.machine).input!==material)incompatible=true;
         else if(t.machine.input>=capacity(t.machine))full=true;
@@ -210,7 +211,7 @@ export class Conveyors {
     const occupied=new Set(this.belts.filter(b=>b.item));
     const occupiedJ=new Set(this.junctions.filter(j=>j.item));
     const offers=new Map<Junction,Offer[]>();
-    const available=(t:Target,material:Material)=>t.kind==='warehouse'?t.storage.warehouse.used<t.storage.warehouse.capacity:t.kind==='belt'?!t.belt.item&&!occupied.has(t.belt):t.kind==='junction'?!t.junction.item&&!occupiedJ.has(t.junction):hasInput(t.machine)&&recipeFor(t.machine).input===material&&t.machine.input<capacity(t.machine);
+    const available=(t:Target,material:Material)=>t.kind==='warehouse'?t.storage.warehouse.accepts(material)&&t.storage.warehouse.used<t.storage.warehouse.capacity:t.kind==='belt'?!t.belt.item&&!occupied.has(t.belt):t.kind==='junction'?!t.junction.item&&!occupiedJ.has(t.junction):hasInput(t.machine)&&recipeFor(t.machine).input===material&&t.machine.input<capacity(t.machine);
     const send=(t:Target,material:Material,from:Position,fromBelt:boolean,commit:()=>void,progress=0)=>{
       if(!available(t,material))return;
       if(t.kind==='junction'){
@@ -275,6 +276,7 @@ export class Conveyors {
   restore(raw:unknown,junctions?:unknown){
     if(Array.isArray(raw))for(const b of raw){
       if(!b||![b.x,b.z,b.rotation,b.progress].every(Number.isFinite)||!['straight','left','right'].includes(b.shape)||!(b.item===null||isMaterial(b.item))||(b.path!==undefined?!validStoredPath(b.path)||this.belts.some(n=>close(point(n,false),point(b,false),.001)):this.belts.some(n=>close(n,b,.8))))continue;
+      if(!validBeltElevation(b))continue;
       this.belts.push({...b,progress:Math.max(0,Math.min(1,b.progress))});
     }
     if(Array.isArray(junctions))for(const raw of junctions){
