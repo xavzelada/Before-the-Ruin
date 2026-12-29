@@ -8,7 +8,7 @@ const close=(a:{x:number;z:number},b:{x:number;z:number},t=.12)=>Math.hypot(a.x-
 export class Conveyors {
  belts:Belt[]=[];
  constructor(private economy:Economy,private workshop:Workshop){}
- buy(x:number,z:number,rotation:number,shape:Shape){if(![x,z,rotation].every(Number.isFinite)||!['straight','left','right'].includes(shape)||this.economy.coins<beltPrice||this.belts.some(b=>close(b,{x,z},.8)))return false;this.economy.coins-=beltPrice;this.belts.push({x,z,rotation,shape,item:null,progress:0});return true;}
+ buy(x:number,z:number,rotation:number,shape:Shape){if(![x,z,rotation].every(Number.isFinite)||!['straight','left','right'].includes(shape)||(!this.economy.sandbox&&this.economy.coins<beltPrice)||this.belts.some(b=>close(b,{x,z},.8)))return false;if(!this.economy.sandbox)this.economy.coins-=beltPrice;this.belts.push({x,z,rotation,shape,item:null,progress:0});return true;}
  tick(dt:number){if(!Number.isFinite(dt)||dt<=0)return false;let changed=false;
  const occupied=new Set(this.belts.filter(b=>b.item));
  for(const b of occupied)b.progress=Math.min(1,b.progress+dt);
