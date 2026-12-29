@@ -1,6 +1,6 @@
 # Before the Ruin
 
-Prototipo v0.15.1: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
+Prototipo v0.15.3: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
 
 ## Desarrollo local
 
@@ -29,15 +29,17 @@ Recolecta piedra en la cantera permanente y deposítala en el almacén. Recoge m
 
 El juego está en español. El objetivo de la demo es una pirámide de 500 bloques. Las partidas se guardan localmente en el navegador; no se contempla producción offline.
 
-## Cintas por puntos (v0.15.1)
+## Cintas continuas (v0.15.3)
 
-1. Abre Q → Logística → Trazar cinta por puntos.
+1. Abre Q → Logística → Construir cinta continua.
 2. Apunta a terreno libre o a la salida de la talladora, y pulsa E/clic (táctil: Seleccionar).
-3. Marca uno o más puntos del recorrido en el sentido del flujo. Los giros se redondean automáticamente. El último punto puede encajar en la entrada de la pulidora o en una cinta existente; también puedes dejarlo abierto.
-4. Confirma los puntos marcados con **Confirmar** (Enter en PC). Verde indica ruta válida; rojo, ruta bloqueada. Deshacer (Retroceso en PC) retira el último punto y Cancelar no instala nada.
-5. Deposita piedra en la talladora: las cintas conservan el material en tránsito y se detienen si la salida está bloqueada. Puedes prolongar extremos libres o desmontar tramos con X.
+3. Marca uno o más puntos del recorrido en el sentido del flujo. Los giros se redondean automáticamente y el preview muestra la forma y huella reales de la cinta. No necesitas elegir piezas rectas o curvas. El último punto puede encajar en la entrada de la pulidora o en una cinta existente; también puedes dejarlo abierto.
+4. Confirma los puntos marcados con **Confirmar** (Enter en PC). Verde indica ruta válida; rojo, ruta bloqueada (con motivo en el HUD). Deshacer (Retroceso en PC) retira el último punto y Cancelar no instala nada.
+5. Deposita piedra en la talladora: las cintas conservan el material en tránsito y se detienen si la salida está bloqueada. Puedes prolongar extremos libres seleccionando su salida como inicio de una nueva ruta, o su entrada como destino. Puedes desmontar uno o varios tramos con X; se recupera su carga.
 
-Los tramos se dividen en piezas de hasta un metro, incluidas piezas de ajuste y curvas. Cada pieza mantiene el tiempo de tránsito de un segundo de la v0.15. Sandbox continúa sin coste; fuera de él, 5 monedas por pieza. Las cintas guardadas antes de esta versión mantienen su formato y comportamiento; las nuevas guardan sus extremos y curva opcional.
+Los tramos se dividen en piezas de hasta un metro, incluidas las curvas subdivididas sin discontinuidades de tangente. La cama y los bordes siguen una geometría de 0,76 m de ancho; la carga avanza por longitud de arco a velocidad uniforme dentro de cada pieza y se orienta en la dirección de marcha. Cada pieza mantiene un tiempo de tránsito de un segundo (no se ha rebalanceado el caudal). Los giros en U y las rutas que se cruzan o invaden obstáculos se rechazan; separa los puntos para giros más amplios. Sandbox continúa sin coste; fuera de él, 5 monedas por pieza. El guardado conserva los formatos recto/curvo legado y por puntos; el progreso sigue siendo el parámetro de curva, por lo que no se desplaza la carga al recargar.
+
+Verificación local v0.15.3: pruebas de producción, contrapresión, cadena talladora–pulidora girada, continuidad de tangentes y mallas, extensiones cortas, huella, cruces y saves anteriores; compilación TypeScript/Vite. No se pudo ejecutar Chromium local (falta el binario); queda pendiente la comprobación visual e interacción real en escritorio y móvil.
 
 ## Despliegue
 
