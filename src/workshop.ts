@@ -3,6 +3,7 @@ import {recipes} from './economy';
 export const materialNames:Record<Material,string>={stone:'Piedra',wood:'Madera',fiber:'Fibra',cut:'Piedra tallada',polished:'Piedra pulida',plank:'Tablones',rope:'Cuerda'};
 export type Shop='stone'|'wood'|'fiber'|'transport'|'mechanics';
 export const catalog=[
+ {id:'extractor',shop:'stone',name:'Extractor de cantera',price:150,recipe:0},
  {id:'cutter',shop:'stone',name:'Talladora de piedra',price:8,recipe:0},
  {id:'polisher',shop:'stone',name:'Pulidora de piedra',price:25,recipe:1},
  {id:'saw',shop:'wood',name:'Aserradero',price:8,recipe:2},
@@ -14,7 +15,7 @@ const capacities=[20,40,80,160,320];
 const speeds=[1,.8,.6,.4,.25];
 const costs=[50,150,400,1000];
 export const capacity=(m:InstalledMachine)=>capacities[m.storageLevel];
-export const recipeFor=(m:InstalledMachine)=>recipes[catalog.find(c=>c.id===m.id)!.recipe];
+export const recipeFor=(m:InstalledMachine)=>m.id==='extractor'?{input:'stone' as Material,output:'stone' as Material,amount:0,seconds:2/3,level:0}:recipes[catalog.find(c=>c.id===m.id)!.recipe];
 export const duration=(m:InstalledMachine)=>recipeFor(m).seconds*speeds[m.speedLevel];
 export const upgradeCost=(m:InstalledMachine,k:'storageLevel'|'speedLevel')=>costs[m[k]];
 export const GRID_METERS=1;
@@ -35,7 +36,7 @@ export class Workshop {
  constructor(private economy:Economy){}
  buy(id:MachineId,x:number,z:number,rotation:number){const c=catalog.find(m=>m.id===id);if(!c||![x,z,rotation].every(Number.isFinite)||(!this.economy.sandbox&&this.economy.coins<c.price))return false;if(!this.economy.sandbox)this.economy.coins-=c.price;this.installed.push({id,x,z,rotation,remaining:0,input:0,output:0,storageLevel:0,speedLevel:0,landed:0,ejectProgress:null});return true;}
  restore(v:Partial<InstalledMachine>){if(!catalog.some(c=>c.id===v.id)||![v.x,v.z,v.rotation,v.remaining].every(Number.isFinite))return undefined;const level=(n:unknown)=>typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<=4?n:0;const m={...v,storageLevel:level(v.storageLevel),speedLevel:level(v.speedLevel)} as InstalledMachine;const count=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)?Math.max(0,Math.min(capacity(m),n)):0;m.input=count(v.input);m.output=count(v.output);m.landed=Math.min(m.output,count(v.landed));m.ejectProgress=m.output>m.landed&&typeof v.ejectProgress==='number'&&Number.isFinite(v.ejectProgress)?Math.max(0,Math.min(1,v.ejectProgress)):null;m.remaining=Math.max(0,Math.min(recipeFor(m).seconds,m.remaining));this.installed.push(m);return m;}
- accept(m:InstalledMachine,material:Material,n:number){if(!this.installed.includes(m)||material!==recipeFor(m).input||!Number.isSafeInteger(n)||n<=0)return 0;const amount=Math.min(n,capacity(m)-m.input);m.input+=amount;return amount;}
+ accept(m:InstalledMachine,material:Material,n:number){if(m.id==='extractor'||!this.installed.includes(m)||material!==recipeFor(m).input||!Number.isSafeInteger(n)||n<=0)return 0;const amount=Math.min(n,capacity(m)-m.input);m.input+=amount;return amount;}
  extract(m:InstalledMachine,material:Material,n:number){if(!this.installed.includes(m)||material!==recipeFor(m).output||!Number.isSafeInteger(n)||n<=0)return 0;const amount=Math.min(n,m.output);m.output-=amount;m.landed=Math.max(0,Math.min(m.output,m.landed-amount));if(m.output<=m.landed)m.ejectProgress=null;return amount;}
  advanceEjection(m:InstalledMachine,dt:number){
   if(!this.installed.includes(m)||!Number.isFinite(dt)||dt<=0)return false;
