@@ -537,7 +537,7 @@ const snapMaterial=new T.MeshBasicMaterial({color:0xffcf72,side:T.DoubleSide,tra
 const smartMaterial=new T.MeshBasicMaterial({color:0x70cf93,transparent:true,opacity:.65});
 const removeMaterial=new T.MeshBasicMaterial({color:0xe66352,transparent:true,opacity:.65});
 const smartControls=document.createElement('div');smartControls.id='smartControls';smartControls.hidden=true;
-smartControls.innerHTML='<button id="smartUndo" aria-label="Deshacer"><svg class="touch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 0 12"/></svg><span class="control-label">Deshacer</span></button><button id="smartConfirm" aria-label="Confirmar ↵"><svg class="touch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span class="control-label">Confirmar ↵</span></button><button id="smartCancel" aria-label="Cancelar"><svg class="touch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span class="control-label">Cancelar</span></button>';app.append(smartControls);
+smartControls.innerHTML='<button id="smartUndo" aria-label="Deshacer"><svg class="touch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5-6 6 6 6M3 11h11a6 6 0 0 1 0 12"/></svg><span class="control-label">Deshacer</span></button><button id="smartConfirm" aria-label="Confirmar ↵"><svg class="touch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span class="control-label">Confirmar ↵</span></button><button id="smartCancel" aria-label="Cancelar"><svg class="touch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span class="control-label">Cancelar</span></button>';app.append(smartControls);let smartHeight=0;const smartHeightButton=document.createElement('button');smartHeightButton.textContent='Altura 0 m';smartControls.append(smartHeightButton);smartHeightButton.onclick=()=>{smartHeight=(smartHeight+.5)%12.5;smartHeightButton.textContent='Altura '+smartHeight+' m';previewKey='';updateSmart();};
 const removeButton=document.createElement('button');removeButton.id='removeButton';removeButton.innerHTML=hudLabel('remove','Desmontar · X');removeButton.setAttribute('aria-label','Desmontar');app.append(removeButton);
 removeButton.onclick=()=>smartMode==='remove'?endSmart():beginSmart('remove');
 function clearSmartPreview(){
@@ -547,7 +547,7 @@ function clearSmartPreview(){
 function endSmart(){smartMode=null;waypoints=[];hover=null;previewKey='';marked.clear();clearSmartPreview();smartControls.hidden=true;}
 function beginSmart(mode:SmartMode){
   if(!active)return;
-  endSmart();cancelPlacement();setMenu(null);smartMode=mode;smartControls.hidden=false;
+  endSmart();cancelPlacement();setMenu(null);smartMode=mode;smartControls.hidden=false;smartHeight=0;smartHeightButton.textContent='Altura 0 m';smartHeightButton.hidden=mode!=='connect';
   smartControls.querySelector<HTMLButtonElement>('#smartUndo')!.hidden=false;
   smartControls.querySelector<HTMLButtonElement>('#smartConfirm')!.disabled=mode==='connect';
   smartMessage=mode==='connect'?'Marca el inicio en terreno o salida · '+(touch?'Seleccionar':'E'):'Selecciona máquinas o cintas para desmontar';
@@ -607,13 +607,13 @@ function aimAnchor():Anchor{
     }
   }
   const snapped=nearestAnchor({x:p.x,z:p.z},anchors,1.25);
-  return snapped.label?snapped:{position:snapGrid(p)};
+  return snapped.label?snapped:{position:{...snapGrid(p),y:smartHeight}};
 }
 function evaluatePath(points:Anchor[]){
   const path=buildPath(points);
   const mismatch=points[0]?.material&&points.at(-1)?.material&&points[0].material!==points.at(-1)?.material;
   const valid=!!path&&!mismatch&&validPath(path,conveyors.belts,freeBeltPoint)&&(economy.sandbox||economy.coins>=path.length*beltPrice);
-  return {path,valid,message:mismatch?'Material incompatible entre máquinas':!path?'Marca un punto distinto, sin giros en U':!valid?'Ruta bloqueada o sin cacao':'Ruta válida · '+path.length+' tramos'};
+  return {path,valid,message:mismatch?'Material incompatible entre máquinas':!path?'Puntos demasiado próximos, pendiente excesiva o giro en U':!valid?'Ruta bloqueada o sin cacao':'Ruta válida · '+path.length+' tramos'};
 }
 function paintSmart(path:Belt[]|null=null,valid=true){
   clearSmartPreview();
@@ -623,7 +623,7 @@ function paintSmart(path:Belt[]|null=null,valid=true){
       for(const anchor of availableAnchors(!waypoints.length)){
         if(distance(anchor.position,camera.position)>12)continue;
         const ring=new T.Mesh(snapGeometry,snapMaterial);
-        ring.rotation.x=-Math.PI/2;ring.position.set(anchor.position.x,.95,anchor.position.z);smartPreview.add(ring);
+        ring.rotation.x=-Math.PI/2;ring.position.set(anchor.position.x,.95+(anchor.position.y??0),anchor.position.z);smartPreview.add(ring);
       }
     }
     for(const b of path??[]){
@@ -631,7 +631,7 @@ function paintSmart(path:Belt[]|null=null,valid=true){
       mesh.position.y=.94;smartPreview.add(mesh);
     }
     for(const a of [...waypoints,...(hover?[hover]:[])]){
-      const mesh=new T.Mesh(smartGeometry,smartMaterial);mesh.scale.set(a.label ? .55 : .32,a.label ? 5 : 3,a.label ? .55 : .32);mesh.position.set(a.position.x,1.08,a.position.z);smartPreview.add(mesh);
+      const mesh=new T.Mesh(smartGeometry,smartMaterial);mesh.scale.set(a.label ? .55 : .32,a.label ? 5 : 3,a.label ? .55 : .32);mesh.position.set(a.position.x,1.08+(a.position.y??0),a.position.z);smartPreview.add(mesh);
     }
   }else for(const item of marked){const mesh=new T.Mesh(smartGeometry,removeMaterial);mesh.position.set(item.x,isStructure(item)?structureLevel(item)*1.3+1.4:'kind' in item?1.03:1.65,item.z);if(isStructure(item))mesh.scale.set(2,1,2);if('id'in item)mesh.scale.set(2.7,1,2);smartPreview.add(mesh);}
 }
