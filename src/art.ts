@@ -51,7 +51,7 @@ export function atmosphere(scene:T.Scene){
  #include <colorspace_fragment>
  }`});
  const mist=new T.Mesh(new T.BoxGeometry(38,6,38),mistMaterial);mist.position.y=3;group.add(mist);
- return {quality(q:string){group.visible=q!=='low';mist.visible=q==='high';mistUniforms.steps.value= q==='high'?16:8;material.opacity=q==='high'?.13:.07;},update(time:number){mistUniforms.time.value=time*.001;}};
+ return {quality(q:string){group.visible=false;mist.visible=false;mistUniforms.steps.value=8;material.opacity=0;},update(time:number){mistUniforms.time.value=time*.001;}};
 
 }
 
