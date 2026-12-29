@@ -1,6 +1,6 @@
 # Before the Ruin
 
-Prototipo v0.15.3: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
+Prototipo v0.15.5: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
 
 ## Desarrollo local
 
@@ -40,6 +40,21 @@ El juego está en español. El objetivo de la demo es una pirámide de 500 bloqu
 Los tramos se dividen en piezas de hasta un metro, incluidas las curvas subdivididas sin discontinuidades de tangente. La cama y los bordes siguen una geometría de 0,76 m de ancho; la carga avanza por longitud de arco a velocidad uniforme dentro de cada pieza y se orienta en la dirección de marcha. Cada pieza mantiene un tiempo de tránsito de un segundo (no se ha rebalanceado el caudal). Los giros en U y las rutas que se cruzan o invaden obstáculos se rechazan; separa los puntos para giros más amplios. Sandbox continúa sin coste; fuera de él, 5 monedas por pieza. El guardado conserva los formatos recto/curvo legado y por puntos; el progreso sigue siendo el parámetro de curva, por lo que no se desplaza la carga al recargar.
 
 Verificación local v0.15.3: pruebas de producción, contrapresión, cadena talladora–pulidora girada, continuidad de tangentes y mallas, extensiones cortas, huella, cruces y saves anteriores; compilación TypeScript/Vite. No se pudo ejecutar Chromium local (falta el binario); queda pendiente la comprobación visual e interacción real en escritorio y móvil.
+
+## Modelos de maquinaria (v0.15.4)
+
+La talladora, pulidora, aserradero y trenzadora tienen siluetas y ensamblajes propios de madera, caliza, fibras y metal, con piezas móviles vinculadas al trabajo y las mejoras de cadencia. Los grupos visibles de material muestran una ocupación aproximada (0–3 muestras), no unidades adicionales. La entrada y salida mantienen los puertos de ±1,25 m y la altura previa de los rodillos, con detalles físicos en lugar de carteles suspendidos. Al acercarse, el HUD identifica la máquina, el lado de interacción y la cantidad exacta. El mercado, almacén y cantera ya no muestran carteles flotantes. La rueda hidráulica, transmisión y extractor conservan sus ubicaciones y reglas. Los modelos son ficticios, no reconstrucciones históricas.
+
+Las geometrías de cada refinadora se agrupan por material y se comparten entre instancias; el estado animado es individual y no forma parte del guardado. No cambian recetas, costos ni Sandbox. La representación visual no se guarda. Pruebas locales de escala, puertos, presupuesto geométrico, ausencia de sprites, movimiento independiente y contrapresión, además de las pruebas de producción y cintas. Chromium local continúa sin binario: la interacción real en escritorio/móvil queda pendiente.
+
+## Logística física y cuadrícula (v0.15.5)
+
+- Cuadrícula de un metro visible durante la construcción. Las máquinas nuevas se colocan por coordenadas enteras y tienen una huella nominal de 3 × 2 m; entrada/salida lógicas a ±1,5 m, bandejas físicas a ±1,25 m y celda de transferencia a ±2 m. Las curvas siguen siendo continuas; los ajustes de puerto y los últimos tramos pueden ser fraccionarios. Los anclajes antiguos a ±1,25 m y las posiciones guardadas se mantienen.
+- Los círculos dorados indican conexiones disponibles; apuntar a la bandeja física ajusta al anclaje exacto. Una cinta que atraviesa la celda de salida también puede recibir material sin encajar con un puerto. Las piezas rectas completas miden 1 m.
+- Cada producto sale durante 0,38 s con una trayectoria parabólica y una representación 3D según su material. Sin cinta se acumula en la celda siguiente (hasta la capacidad de salida de la máquina); la pila muestra hasta cuatro piezas representativas, con la cantidad exacta en el HUD. Con cinta aterriza sobre el recorrido y se transporta; un receptor compatible que comparte la celda puede recibirlo sin cinta. La llegada a la entrada tiene un breve efecto visual.
+- La salida total sigue siendo el único inventario de producto de la máquina hasta la entrega o recogida. Se guardan la cantidad aterrizada y el progreso de expulsión; saves anteriores inician la expulsión de sus productos ya almacenados. Al desmontar se recupera el inventario de salida incluido el material en vuelo.
+- Si la entrada del receptor conectado se llena, la productora se pausa inmediatamente, incluso con trabajo en curso y espacio en su salida. Reanuda cuando vuelve a haber capacidad. Los materiales ya en tránsito pueden terminar de llegar o esperar; una salida abierta se bloquea al agotar su capacidad.
+- Validación local: pruebas de ruta antigua/nueva, material en vuelo y recarga, transferencia por celda sin ajuste, conexión directa, parada y reanudación aguas arriba, representaciones 3D por tipo y modelos independientes. El navegador local no está disponible, por lo que la prueba interactiva táctil/escritorio sigue pendiente.
 
 ## Despliegue
 
