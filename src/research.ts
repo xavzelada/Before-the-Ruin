@@ -9,7 +9,9 @@ export const technologies:Technology[]=[
 {id:'lever',name:'Palanca compuesta',description:'Aumenta el rendimiento de extracción manual.',requires:['wedges','carpentry'],coins:30,materials:{plank:4,cut:4}},
 {id:'wheel',name:'Rueda hidráulica',description:'Desbloquea energía mecánica renovable.',requires:['rigging','lever'],coins:65,materials:{plank:10,rope:5,cut:6}},
 {id:'transmission',name:'Transmisión mecánica',description:'Distribuye la energía mecánica.',requires:['wheel'],coins:100,materials:{plank:12,cut:8}},
-{id:'extractor',name:'Extractor mecánico',description:'Desbloquea extracción de piedra impulsada por energía.',requires:['transmission','wedges'],coins:150,materials:{cut:15,rope:6}}
+{id:'extractor',name:'Extractor mecánico',description:'Desbloquea extracción de piedra impulsada por energía.',requires:['transmission','wedges'],coins:150,materials:{cut:15,rope:6}},
+{id:'distribution',name:'Distribución mecánica',description:'Unifica y divide las líneas de transporte.',requires:['carpentry'],coins:25,materials:{plank:4}},
+{id:'sorting',name:'Clasificación de materiales',description:'Separa las cargas por su material.',requires:['distribution'],coins:40,materials:{plank:6,rope:2}}
 ];
 export class Research {
  unlocked=new Set<string>();
