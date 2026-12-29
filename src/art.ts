@@ -76,18 +76,18 @@ export function jungle(scene:T.Scene){
  const bark=new T.MeshStandardMaterial({color:0x59432c,roughness:1,...surfaceMaps('wood')});
  const leaf=new T.MeshStandardMaterial({color:0x416b32,roughness:1,...surfaceMaps('leaf'),emissive:0x253d12,emissiveIntensity:.18});
  const trunk=new T.CylinderGeometry(.16,.36,1,10),crown=new T.IcosahedronGeometry(1,2),farCrown=new T.IcosahedronGeometry(1,0);
- const dummy=new T.Object3D(),color=new T.Color();let quality='medium';
+ const palmGeo=new T.BufferGeometry();const verts:number[]=[];for(let j=0;j<18;j++){const t=.08+j*.048;for(const side of [-1,1]){const w=side*.24*Math.sin(Math.PI*t),y=.35*Math.sin(Math.PI*t)-.3*t*t;verts.push(0,y,t,w,y-.12,t+.13,0,y,t+.05);}}palmGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3));palmGeo.setAttribute('uv',new T.Float32BufferAttribute(verts.filter((_,i)=>i%3!==1).map(v=>v+.5),2));palmGeo.computeVertexNormals();const palmMat=new T.MeshStandardMaterial({color:0x537b36,side:T.DoubleSide,roughness:.9});const fernGeo=new T.PlaneGeometry(.3,1,1,4);fernGeo.translate(0,.5,0);const dummy=new T.Object3D(),color=new T.Color();let quality='medium';
  const stream=directionalChunks(scene,32,(cx,cz)=>{
  const group=new T.Group();let seed=(Math.imul(cx,73856093)^Math.imul(cz,19349663)^1907)>>>0;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const trunks=new T.InstancedMesh(trunk,bark,32),crowns=new T.InstancedMesh(crown,leaf,128),far=new T.InstancedMesh(farCrown,leaf,32);
- let nt=0,nc=0;
+ const palms=new T.InstancedMesh(palmGeo,palmMat,256),ferns=new T.InstancedMesh(fernGeo,palmMat,256);let nt=0,nc=0,np=0,nf=0;
  const put=(m:T.InstancedMesh,i:number,x:number,y:number,z:number,sx:number,sy:number,sz:number)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(0,rand()*6.28,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);};
  for(let i=0;i<32;i++){const x=(cx+rand())*32,z=(cz+rand())*32;if(Math.abs(x)>100||Math.abs(z)>100||inRiver(x,z,2.5)||!(x<-44||x>40||z<-38||z>35))continue;
  const h=5+rand()*9,w=.7+rand()*.8;put(trunks,nt,x,h/2,z,w,h,w);put(far,nt++,x,h,z,3,2.1,3);
- for(let j=0;j<4;j++){const a=j*2.4;put(crowns,nc,x+Math.cos(a)*1.3,h+rand(),z+Math.sin(a)*1.3,1.8+rand(),1.1+rand(),1.8+rand());crowns.setColorAt(nc++,color.setHSL(.23+rand()*.08,.45,.35+rand()*.16));}}
- trunks.count=far.count=nt;crowns.count=nc;for(const m of [trunks,crowns,far]){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();group.add(m);}
- return {object:group,dispose(){trunks.dispose();crowns.dispose();far.dispose();},lod(d){const near=d<=(quality==='high'?2:1.4);trunks.visible=near;crowns.visible=near;far.visible=!near;trunks.castShadow=crowns.castShadow=near&&quality!=='low';}};
+ if(i%3===0){for(let j=0;j<8;j++){dummy.position.set(x,h,z);dummy.rotation.set(0,j*Math.PI/4,0);dummy.scale.set(3,3,3.5);dummy.updateMatrix();palms.setMatrixAt(np++,dummy.matrix);}}else for(let j=0;j<4;j++){const a=j*2.4;put(crowns,nc,x+Math.cos(a)*1.3,h+rand(),z+Math.sin(a)*1.3,1.8+rand(),1.1+rand(),1.8+rand());crowns.setColorAt(nc++,color.setHSL(.23+rand()*.08,.45,.35+rand()*.16));}}
+ for(let i=0;i<32;i++){const x=(cx+rand())*32,z=(cz+rand())*32;if(Math.abs(x)>100||Math.abs(z)>100||inRiver(x,z,2)||!(x<-44||x>40||z<-38||z>47))continue;for(let j=0;j<8;j++){dummy.position.set(x,.03,z);dummy.rotation.set(.8,j*Math.PI/4,0);dummy.scale.set(.7,.6+rand()*.5,1);dummy.updateMatrix();ferns.setMatrixAt(nf++,dummy.matrix);}}palms.count=np;ferns.count=nf;trunks.count=far.count=nt;crowns.count=nc;for(const m of [trunks,crowns,far,palms,ferns]){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();group.add(m);}
+ return {object:group,dispose(){trunks.dispose();crowns.dispose();far.dispose();palms.dispose();ferns.dispose();},lod(d){const near=d<=(quality==='high'?2:1.4);trunks.visible=near;crowns.visible=near;far.visible=!near;palms.visible=near;ferns.visible=near&&quality!=='low';trunks.castShadow=crowns.castShadow=near&&quality!=='low';}};
  },48);
  return {quality(q:string){quality=q;},update(now:number,camera:T.Camera){stream.update(now,camera,quality==='high'?5:4,1);},get loaded(){return stream.loaded;},get visible(){return stream.visible;}};
 }
