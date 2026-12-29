@@ -34,7 +34,11 @@ export class Monument{
  private stuccoMap=this.stoneTexture(24,18);
  private detailMaterial=new T.MeshStandardMaterial({color:0xd9c6a4,roughness:.92,map:this.stuccoMap,bumpMap:this.stuccoMap,bumpScale:.025});
  private pigmentMaterial=new T.MeshStandardMaterial({color:0x9b4934,roughness:.95,map:this.stuccoMap,bumpMap:this.stuccoMap,bumpScale:.018});
- private detail(x:number,y:number,z:number,w:number,h:number,d:number,pigment=false){const m=new T.Mesh(new T.BoxGeometry(w,h,d),pigment?this.pigmentMaterial:this.detailMaterial);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;this.details.add(m);}
+ private detailGeometry=new T.BoxGeometry(1,1,1);
+ private detailBatches=new Map<boolean,T.InstancedMesh>();
+ private detail(x:number,y:number,z:number,w:number,h:number,d:number,pigment=false){let batch=this.detailBatches.get(pigment);if(!batch){batch=new T.InstancedMesh(this.detailGeometry,pigment?this.pigmentMaterial:this.detailMaterial,8192);batch.count=0;batch.frustumCulled=false;batch.castShadow=true;batch.receiveShadow=true;this.details.add(batch);this.detailBatches.set(pigment,batch);}if(batch.count>=8192)return;const m=new T.Matrix4().makeScale(w,h,d);m.setPosition(x,y,z);batch.setMatrixAt(batch.count++,m);batch.instanceMatrix.needsUpdate=true;}
+ get nextCost(){return this.nextRole==='wall'||this.nextRole==='stair'||this.nextRole==='terrace'?2:1;}
+
  private decorate(i:number){const p=this.positions[i],role=this.roles[i];if(role==='wall'||role==='stair'){const layer=this.positions.filter(q=>q.y===p.y);const edge=Math.max(...layer.map(q=>Math.abs(q.x)));const dz=p.z+22;for(const sign of [-1,1]){if(Math.abs(p.x-sign*edge)<.01){this.detail(p.x+sign*.49,p.y+.37,p.z,.13,.14,1.01);this.detail(p.x+sign*.5,p.y+.23,p.z,.035,.12,.98,true);}if(Math.abs(dz-sign*edge)<.01){this.detail(p.x,p.y+.37,p.z+sign*.49,1.01,.14,.13);this.detail(p.x,p.y+.23,p.z+sign*.5,.98,.12,.035,true);}}}if(role==='wall'&&Math.floor(p.y)%2===1&&Math.abs(p.x)<2&&p.z===Math.max(...this.positions.filter(q=>q.y===p.y).map(q=>q.z))){for(let j=0;j<3;j++){this.detail(p.x-.28+j*.28,p.y-.08,p.z+.51,.18,.18,.06,true);this.detail(p.x-.28+j*.28,p.y+.03,p.z+.55,.08,.08,.05);}}if(role==='terrace')this.detail(p.x,p.y+.49,p.z,.99,.045,.99);}
 
  private blueprintEnabled=false;
