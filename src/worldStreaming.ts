@@ -1,6 +1,6 @@
 import * as T from 'three';
 export type Chunk={object:T.Object3D;dispose:()=>void;lod?:(distance:number)=>void};
-export function directionalChunks(scene:T.Scene,size:number,make:(x:number,z:number)=>Chunk,limit=100){
+export function directionalChunks(scene:T.Scene,size:number,make:(x:number,z:number)=>Chunk,limit=100,bounds={minY:-2,maxY:60}){
  const entries=new Map<string,{chunk:Chunk;seen:number}>();
  const frustum=new T.Frustum(),matrix=new T.Matrix4(),box=new T.Box3(),direction=new T.Vector3();
  let last=-Infinity;
@@ -10,10 +10,10 @@ export function directionalChunks(scene:T.Scene,size:number,make:(x:number,z:num
  const candidates:{x:number;z:number;key:string;distance:number;visible:boolean;priority:number}[]=[];
  for(let z=cz-radius;z<=cz+radius;z++)for(let x=cx-radius;x<=cx+radius;x++){
  const dx=(x+.5)*size-camera.position.x,dz=(z+.5)*size-camera.position.z,d=Math.hypot(dx,dz)/size;if(d>radius+.7)continue;
- box.min.set(x*size,-2,z*size);box.max.set((x+1)*size,60,(z+1)*size);
+ box.min.set(x*size,bounds.minY,z*size);box.max.set((x+1)*size,bounds.maxY,(z+1)*size);
  const visible=frustum.intersectsBox(box),ahead=(dx*direction.x+dz*direction.z)/Math.max(1,Math.hypot(dx,dz));
  if(!visible&&d>1.5&&ahead<-.15)continue;
- candidates.push({x,z,key:x+':'+z,distance:d,visible,priority:d+(visible?0:4)});
+ candidates.push({x,z,key:x+':'+z,distance:d,visible,priority:d+(visible?0:8)});
  }
  candidates.sort((a,b)=>a.priority-b.priority);
  for(const e of entries.values())e.chunk.object.visible=false;
