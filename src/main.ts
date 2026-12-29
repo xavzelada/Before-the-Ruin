@@ -450,7 +450,7 @@ function configurePost(q:string){
  const ao=new GTAOPass(scene,camera,innerWidth,innerHeight);
  ao.enabled=q!=='medium';ao.updateGtaoMaterial({radius:.45,samples:8,distanceExponent:1.5});
  const ssr=new SSRPass({renderer,scene,camera,width:innerWidth,height:innerHeight,selects:[]});
- ssr.enabled=q==='ultra';ssr.opacity=.35;ssr.maxDistance=8;
+ ssr.selects=[];scene.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial&&o.material.roughness<.4)ssr.selects?.push(o);});ssr.enabled=q==='ultra';ssr.opacity=.35;ssr.maxDistance=8;
  const bloom=new UnrealBloomPass(new T.Vector2(innerWidth,innerHeight),.12,.45,1.25);bloom.enabled=q==='ultra';
  const grade=new ShaderPass(gradeShader),aa=new SMAAPass();
  for(const p of [render,ssr,ao,bloom,grade,new OutputPass(),aa])composer.addPass(p);
