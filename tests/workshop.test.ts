@@ -115,3 +115,102 @@ const bad=new Conveyors(pe,pw);
 bad.restore([{...exact[0],path:{start:{x:0,z:0},end:{x:Infinity,z:0}}}]);
 assert.equal(bad.belts.length,0);
 assert.equal(bad.installPath([exact[0],exact[2]],()=>true),false);
+
+// v0.15.3: geometry, exact tangents, arc-distance motion and continuous extensions.
+import {arcParameter,advanceProgress,beltLength,beltTangent,validStoredPath,BELT_WIDTH} from '../src/belt-path';
+import {beltStrip} from '../src/belt-geometry';
+import * as Three from 'three';
+const smooth=buildPath([
+  {position:{x:0,z:0},direction:{x:1,z:0}},
+  {position:{x:4,z:0}},
+  {position:{x:6,z:3}},
+  {position:{x:6,z:7},direction:{x:0,z:1}}
+])!;
+assert.ok(validPath(smooth,[],()=>true));
+assert.ok(smooth.filter(b=>b.path?.control).length>=2);
+assert.ok(smooth.every(b=>validStoredPath(b.path)&&beltLength(b)<=1.01));
+function assertTangent(a:ReturnType<typeof beltPoint>,b:ReturnType<typeof beltPoint>){
+  assert.ok(distance(a,b)<.0001, 'Tangents must be continuous');
+}
+for(let i=1;i<smooth.length;i++){
+  assertTangent(beltTangent(smooth[i-1],1),beltTangent(smooth[i],0));
+  // The mesh cross sections share their lateral edge vertices at the seam.
+  const ga=beltStrip(smooth[i-1]),gb=beltStrip(smooth[i]);
+  const va=ga.getAttribute('position'),vb=gb.getAttribute('position');
+  const sections=Math.max(4,Math.ceil(beltLength(smooth[i-1])/.045));
+  for(let edge=0;edge<2;edge++){
+    const j=sections*2+edge;
+    assert.ok(Math.hypot(va.getX(j)-vb.getX(edge),va.getY(j)-vb.getY(edge),va.getZ(j)-vb.getZ(edge))<.00001);
+  }
+  ga.dispose();gb.dispose();
+}
+assertTangent(beltTangent(smooth[0],0),{x:1,z:0});
+assertTangent(beltTangent(smooth.at(-1)!,1),{x:0,z:1});
+const bend=smooth.find(b=>b.path?.control)!;
+const meshGeometry=beltStrip(bend);
+const mesh=new Three.Mesh(meshGeometry,new Three.MeshBasicMaterial());
+const center=beltPoint(bend,.5);
+const ray=new Three.Raycaster(new Three.Vector3(center.x,1,center.z),new Three.Vector3(0,-1,0));
+assert.ok(ray.intersectObject(mesh).length>0,'Curved bed visible from above');
+meshGeometry.dispose();mesh.material.dispose();
+let progress=0;
+for(let i=1;i<=10;i++){
+  progress=advanceProgress({...bend,progress},.1);
+  assert.ok(Math.abs(progress-arcParameter(bend,i/10))<.00001);
+}
+assert.ok(Math.abs(progress-1)<.00001);
+const almostStraight=buildPath([{position:{x:0,z:0},direction:{x:1,z:0}},{position:{x:4,z:.1}}])!;
+assertTangent(beltTangent(almostStraight[0],0),{x:1,z:0});
+const shortEnd=buildPath([{position:{x:0,z:0}},{position:{x:3,z:0}},{position:{x:3,z:.8}}])!;
+const endpoint=beltPoint(shortEnd.at(-1)!,1);
+const next=buildPath([{position:endpoint,direction:beltTangent(shortEnd.at(-1)!,1)},{position:{x:3,z:2.5}},{position:{x:5,z:3.5}}])!;
+assert.ok(validPath(shortEnd,[],()=>true));
+assert.ok(validPath(next,shortEnd,()=>true),'Short curved endpoint can be extended');
+assertTangent(beltTangent(shortEnd.at(-1)!,1),beltTangent(next[0],0));
+const reverseExtension=buildPath([{position:{x:0,z:0}},{position:endpoint}])!;
+assert.equal(validPath(reverseExtension,shortEnd,()=>true),false);
+const flat=buildPath([{position:{x:0,z:0}},{position:{x:4,z:0}}])!;
+assert.equal(validPath(flat,[],p=>p.z<BELT_WIDTH/2-.02),false,'Edge clips obstacle despite centerline being free');
+const crossing=buildPath([{position:{x:2,z:-2}},{position:{x:2,z:2}}])!;
+assert.equal(validPath(crossing,flat,()=>true),false);
+const parallel=buildPath([{position:{x:0,z:.5}},{position:{x:4,z:.5}}])!;
+assert.equal(validPath(parallel,flat,()=>true),false);
+const oldBelt={x:0,z:0,rotation:0,shape:'left' as const,item:'cut' as const,progress:.37};
+const oldConveyors=new Conveyors(pe,pw);
+oldConveyors.restore([oldBelt]);
+assert.deepEqual(oldConveyors.belts,[oldBelt]);
+assert.deepEqual(beltPoint(oldConveyors.belts[0],oldBelt.progress),beltPoint(oldBelt,oldBelt.progress));
+const inFlight={...bend,item:'cut' as const,progress:.42};
+const restoredCurve=new Conveyors(pe,pw);
+restoredCurve.restore([JSON.parse(JSON.stringify(inFlight))]);
+assert.deepEqual(restoredCurve.belts,[inFlight]);
+assert.deepEqual(beltPoint(restoredCurve.belts[0],.42),beltPoint(inFlight,.42));
+console.log('v0.15.3: tangent seams, swept mesh, arc motion, short extension, footprint and old saves OK');
+
+// A full curved cutter -> polisher chain with a rotated input and fractional ticks.
+const chainEconomy=new Economy(true),chainWorkshop=new Workshop(chainEconomy);
+chainWorkshop.buy('cutter',0,0,0);chainWorkshop.buy('polisher',5,5,-Math.PI/2);
+const [chainSource,chainDest]=chainWorkshop.installed;
+const chainPath=buildPath([
+  {position:port(chainSource,'output'),direction:{x:1,z:0}},
+  {position:{x:5,z:0}},
+  {position:port(chainDest,'input'),direction:{x:0,z:1}}
+])!;
+const chainFree=(p:{x:number;z:number})=>chainWorkshop.installed.every(m=>{
+  const dx=p.x-m.x,dz=p.z-m.z;
+  return Math.abs(dx*Math.cos(m.rotation)-dz*Math.sin(m.rotation))>=1.23||
+    Math.abs(dx*Math.sin(m.rotation)+dz*Math.cos(m.rotation))>=1.23;
+});
+const chain=new Conveyors(chainEconomy,chainWorkshop);
+assert.ok(chain.installPath(chainPath,chainFree));
+chainSource.output=3;chainDest.input=capacity(chainDest);
+for(let i=0;i<600;i++)chain.tick(.05);
+assert.equal(chain.belts.filter(b=>b.item).length,3);
+assert.equal(chain.belts.at(-1)?.progress,1);
+const loadedChain=new Conveyors(chainEconomy,chainWorkshop);
+loadedChain.restore(JSON.parse(JSON.stringify(chain.belts)));
+chainDest.input=0;
+for(let i=0;i<600;i++)loadedChain.tick(.05);
+assert.equal(chainDest.input,3);
+assert.equal(loadedChain.belts.filter(b=>b.item).length,0);
+console.log('Curved cutter -> rotated polisher: fractional ticks, backpressure and reload OK');
