@@ -17,6 +17,19 @@ export function decorate(scene:T.Scene){let seed=81;const rand=()=>{seed=(seed*1
  scene.add(water);
  const fallback=new T.Mesh(new T.PlaneGeometry(9,200),new T.MeshStandardMaterial({color:0x285c43,roughness:.48,metalness:0,normalMap:normals,normalScale:new T.Vector2(.35,.35)}));
  fallback.rotation.x=-Math.PI/2;fallback.position.set(30,.045,0);scene.add(fallback);
+ // Irregular shallow banks overlay the straight water boundary without changing gameplay terrain.
+ const bankPositions:number[]=[],bankColors:number[]=[];
+ const sand=new T.Color(0xb5a17a),wet=new T.Color(0x746e4c);
+ for(const side of [-1,1]){
+  const point=(z:number,outer:boolean)=>{const inset=.28+.22*Math.sin(z*.31+side)+.15*Math.sin(z*.83+side*2);return [30+side*(outer?5.05:4.5-inset),outer?.018:.061,z];};
+  for(let z=-100;z<100;z+=.5){
+   const a=point(z,false),b=point(z,true),c=point(z+.5,false),d=point(z+.5,true);
+   for(const [p,outer] of [[a,false],[b,true],[c,false],[c,false],[b,true],[d,true]] as [number[],boolean][]){bankPositions.push(...p);const color=outer?sand:wet;bankColors.push(color.r,color.g,color.b);}
+  }
+ }
+ const bankGeometry=new T.BufferGeometry();bankGeometry.setAttribute('position',new T.Float32BufferAttribute(bankPositions,3));bankGeometry.setAttribute('color',new T.Float32BufferAttribute(bankColors,3));bankGeometry.computeVertexNormals();
+ const banks=new T.Mesh(bankGeometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.98,side:T.DoubleSide}));banks.receiveShadow=true;scene.add(banks);
+
  return Object.assign((time:number)=>{water.material.uniforms.time.value=time*.00022;},{quality(q:string){water.visible=q!=='low';fallback.visible=q==='low';water.material.uniforms.distortionScale.value=q==='high'?.22:.15;}});}
 
 
