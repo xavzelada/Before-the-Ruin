@@ -372,3 +372,91 @@ assert.equal(pileMachine.landed,capacity(pileMachine));
 pileW.tick(10,pileBelts.blocked);assert.equal(pileMachine.input,4);
 assert.equal(pileW.collect(pileMachine),capacity(pileMachine));
 pileW.tick(2,pileBelts.blocked);assert.equal(pileMachine.output,1);
+
+import {makeJunction,junctionPort,cargoPosition} from '../src/junction';
+import {createJunctionVisual,updateJunctionVisual,disposeJunctionVisual} from '../src/junction-visuals';
+const junctionFree=()=>true;
+const je=new Economy(true),jw=new Workshop(je),network=new Conveyors(je,jw);
+const merge=network.installJunction('merger',0,0,0,junctionFree)!.junction;
+assert.ok(network.buy(-1,0,0,'straight'));
+assert.ok(network.buy(0,-1,-Math.PI/2,'straight'));
+assert.ok(network.buy(0,1,Math.PI/2,'straight'));
+assert.ok(network.buy(1,0,0,'straight'));
+const [back,left,right,out]=network.belts;
+const types=['stone','wood','fiber'] as const;
+const result: string[]=[];
+for(let i=0;i<500&&result.length<9;i++){
+  [back,left,right].forEach((b,k)=>{if(!b.item){b.item=types[k];b.progress=1;}});
+  network.tick(.05);
+  if(out.item&&out.progress>=1){result.push(out.item);out.item=null;out.progress=0;}
+}
+assert.deepEqual(result,[...types,...types,...types]);
+assert.equal(network.junctionConnected(merge,'left'),true);
+assert.equal(network.junctionConnected(merge,'front'),true);
+assert.deepEqual(junctionPort(makeJunction('splitter',0,0,Math.PI/2),'front').z,-.5);
+const vj=createJunctionVisual(merge);updateJunctionVisual(merge,vj);
+assert.ok(vj.group.children.length===2);disposeJunctionVisual(vj);
+
+const split=new Conveyors(je,jw);
+const divider=split.installJunction('splitter',0,0,0,junctionFree)!.junction;
+assert.ok(split.buy(-1,0,0,'straight'));
+assert.ok(split.buy(1,0,0,'straight'));
+assert.ok(split.buy(0,-1,Math.PI/2,'straight'));
+assert.ok(split.buy(0,1,-Math.PI/2,'straight'));
+const [feed,front,branchL,branchR]=split.belts;
+front.item='stone';front.progress=1; // blocked open branch
+let sentL=0,sentR=0;
+for(let i=0;i<400;i++){
+  if(!feed.item){feed.item='cut';feed.progress=1;}
+  split.tick(.05);
+  if(branchL.item&&branchL.progress>=1){sentL++;branchL.item=null;branchL.progress=0;}
+  if(branchR.item&&branchR.progress>=1){sentR++;branchR.item=null;branchR.progress=0;}
+}
+assert.ok(sentL>3&&sentR>3&&Math.abs(sentL-sentR)<=1);
+assert.equal(front.item,'stone');
+assert.ok(divider.outputCursor>=0);
+
+const se=new Economy(true),sw=new Workshop(se),sort=new Conveyors(se,sw);
+assert.ok(sw.buy('cutter',-2,0,0));
+assert.ok(sw.buy('polisher',0,-2,Math.PI/2));
+const [sortProducer,sink]=sw.installed;
+const sorter=sort.installJunction('sorter',0,0,0,junctionFree)!.junction;
+assert.ok(sort.configure(sorter,'left','cut'));
+assert.ok(sort.configure(sorter,'right','wood'));
+assert.ok(sort.buy(1,0,0,'straight'));
+assert.ok(sort.buy(0,1,-Math.PI/2,'straight'));
+sink.input=capacity(sink);sortProducer.input=4;sortProducer.output=1;
+sort.tick(.05);assert.ok(sort.blocked.has(sortProducer));
+sw.tick(3,sort.blocked);assert.equal(sortProducer.input,4);
+sink.input=capacity(sink);
+for(let i=0;i<80;i++)sort.tick(.05);
+assert.equal(sort.belts[0].item,null);assert.equal(sort.belts[1].item,null);
+sink.input=0;
+for(let i=0;i<100;i++)sort.tick(.05);
+assert.equal(sink.input,1);assert.equal(sortProducer.output,0);
+assert.ok(!sort.blocked.has(sortProducer));
+sorter.item='wood';sorter.progress=.7;sorter.exit='right';
+const sr=new Conveyors(se,sw);
+sr.restore(JSON.parse(JSON.stringify(sort.belts)),JSON.parse(JSON.stringify(sort.junctions)));
+assert.deepEqual(sr.junctions,sort.junctions);
+assert.deepEqual(cargoPosition(sr.junctions[0]),cargoPosition(sorter));
+for(let i=0;i<40;i++)sr.tick(.05);
+assert.equal(sr.belts[1].item,'wood');assert.equal(sr.belts[0].item,null);
+sr.junctions[0].item='fiber';sr.junctions[0].progress=0;
+for(let i=0;i<50;i++)sr.tick(.05);
+assert.equal(sr.belts[0].item,'fiber');
+
+const replace=new Conveyors(je,jw);
+assert.ok(replace.buy(10,10,0,'straight'));replace.belts[0].item='stone';replace.belts[0].progress=.4;
+const installed=replace.installJunction('splitter',10,10,0,junctionFree)!;
+assert.equal(installed.junction.item,'stone');assert.equal(replace.belts.length,0);
+assert.ok(!replace.installJunction('merger',10,10,0,junctionFree));
+assert.ok(!replace.installPath(buildPath([{position:{x:8,z:10}},{position:{x:12,z:10}}])!,junctionFree));
+const paid=new Economy(),paidNetwork=new Conveyors(paid,new Workshop(paid));paid.coins=50;
+assert.equal(paidNetwork.installJunction('sorter',0,0,0,junctionFree),null);
+assert.equal(paid.coins,50);
+assert.ok(paidNetwork.installJunction('sorter',0,0,0,junctionFree,new Set(['sorting'])));
+assert.equal(paid.coins,30);
+assert.equal(paidNetwork.installJunction('sorter',2,0,0,()=>false,new Set(['sorting'])),null);
+assert.equal(paid.coins,30);
+console.log('v0.16: junction routing, fairness, backpressure, replacement, filters, rotation and persistence OK');
