@@ -1,6 +1,6 @@
 import { ExperimentalPathTracing } from './pathTracing';
 import {Warehouse,warehousePrice} from './storage';
-import {artisanBench,transportModel,animateBench,disposeArtisan,updateTransportCargo} from './artisanModels';
+import {fillVerticalStack,materialPiece,artisanBench,transportModel,animateBench,disposeArtisan,updateTransportCargo} from './artisanModels';
 import {Artisan,craftRecipes,transportNames,type Craft} from './artisan';
 import {ManualProgress,manualSkills,type ManualSkill} from './manualProgress';
 import {createQuarry,quarryHeight} from './quarry';
@@ -130,11 +130,11 @@ function renderStation(st:Station){
   if(['stone','wood','fiber'].includes(st.kind)){const model=artisanBench(st.kind);g.add(model.root);artisanVisuals.set(st,model);}
 }
 for(const st of stations)renderStation(st);
-let transportVisual:ReturnType<typeof transportModel>|undefined,transportLevel=-1,transportSignature='';let transportLast=new T.Vector3();
+let transportVisual:ReturnType<typeof transportModel>|undefined,transportLevel=-1,transportSignature='';let transportLast=new T.Vector3();let carryPhase=0,carrySway=0;
 function updateWarehouseVisuals(){for(const [st,v] of warehouseVisuals){const w=st.warehouse;if(!w)continue;const signature=JSON.stringify([w.level,w.stock]);if(signature===v.signature)continue;v.signature=signature;v.walls.scale.y=1+Math.min(8,w.level)*.18;for(const child of [...v.pile.children])disposeArtisan(child as T.Group);const entries=materialKeys.filter(m=>w.stock[m]>0);const slots=Math.min(24,Math.max(entries.length,Math.ceil(24*w.used/w.capacity)));let remaining=slots;for(let j=0;j<entries.length;j++){const m=entries[j];const count=j===entries.length-1?remaining:Math.min(remaining-(entries.length-j-1),Math.max(1,Math.round(slots*w.stock[m]/w.used)));for(let k=0;k<count;k++){const i=slots-remaining+k;const item=new T.Group();const material=m==='wood'||m==='plank'?bark:m==='fiber'||m==='rope'?bark:limestone;const geo=m==='rope'||m==='fiber'?new T.TorusGeometry(.13,.045,6,12):new T.BoxGeometry(m==='wood'||m==='plank'?.46:.35,m==='plank'?.08:.22,.32);const mesh=part(item,geo,material,0,.12,0);if(m==='fiber'||m==='rope')mesh.rotation.x=Math.PI/2;if(m==='stone')mesh.rotation.y=.17*(i%3);item.position.set(-.85+(i%4)*.56,.28+Math.floor(i/12)*.32,-.55+(Math.floor(i/4)%3)*.52);v.pile.add(item);}remaining-=count;}}}
 function updateArtisanVisuals(now:number){for(const [st,m] of artisanVisuals){const job=artisan.job;const kind=job&&((st.kind==='stone'&&(job.kind==='cut'||job.kind==='polished'))||(st.kind==='wood'&&job.kind==='plank')||(st.kind==='fiber'&&job.kind==='rope'))?job.kind:undefined;animateBench(m,kind,now/1000,st.kind==='stone'&&artisan.batch);}
 if(transportLevel!==artisan.transport){if(transportVisual)disposeArtisan(transportVisual.root);transportLevel=artisan.transport;transportSignature='';transportVisual=transportModel(transportLevel);scene.add(transportVisual.root);transportLast.copy(camera.position);}
-if(!transportVisual)return;const m=transportVisual;m.root.visible=active&&(transportLevel>0||carried+artisan.loaded>0);const distance=Math.hypot(camera.position.x-transportLast.x,camera.position.z-transportLast.z);transportLast.copy(camera.position);const offset=new T.Vector3(0,0,transportLevel===0?-.72:transportLevel===1?.42:1.85).applyAxisAngle(new T.Vector3(0,1,0),yaw);m.root.position.set(camera.position.x+offset.x,0,camera.position.z+offset.z);m.root.position.y=transportLevel===0?camera.position.y-.8:transportLevel===1?camera.position.y-1.1:structureSurface(m.root.position.x,m.root.position.z,0);m.root.rotation.y=yaw;for(const w of m.wheels)w.rotation.x-=Math.min(distance,1)/.34;const stock={...artisan.cargo,stone:carried+artisan.cargo.stone};const signature=JSON.stringify([stock,manual.capacity]);if(signature!==transportSignature){transportSignature=signature;updateTransportCargo(m,transportLevel,stock,artisan.carryLimit(manual.capacity));}}
+if(!transportVisual)return;const m=transportVisual;m.root.visible=active&&(transportLevel>0||carried+artisan.loaded>0);const distance=Math.hypot(camera.position.x-transportLast.x,camera.position.z-transportLast.z);transportLast.copy(camera.position);const offset=new T.Vector3(0,0,transportLevel===0?-.72:transportLevel===1?.42:1.85).applyAxisAngle(new T.Vector3(0,1,0),yaw);m.root.position.set(camera.position.x+offset.x,0,camera.position.z+offset.z);m.root.position.y=transportLevel===0?camera.position.y-.8:transportLevel===1?camera.position.y-1.1:structureSurface(m.root.position.x,m.root.position.z,0);m.root.rotation.y=yaw;carryPhase+=Math.min(distance,.5)*9;carrySway+=(Math.min(1,distance*30)-carrySway)*.16;m.load.rotation.z=Math.sin(carryPhase)*.045*carrySway;m.load.rotation.x=Math.cos(carryPhase)*.025*carrySway;for(const w of m.wheels)w.rotation.x-=Math.min(distance,1)/.34;const stock={...artisan.cargo,stone:carried+artisan.cargo.stone};const signature=JSON.stringify([stock,manual.capacity]);if(signature!==transportSignature){transportSignature=signature;updateTransportCargo(m,transportLevel,stock,artisan.carryLimit(manual.capacity));}}
 
 const machineGroups=new Map<InstalledMachine,T.Group>();
 type OutputVisual={group:T.Group;flight:T.Group;pile:T.Group[];arrival:T.Group;arrivalFrom:Position;arrivalY:number;arrivalTime:number};
@@ -235,8 +235,8 @@ function machineHint(m:InstalledMachine){
 const transfers:{model:T.Group;from:T.Vector3;to:T.Vector3;t:number}[]=[];
 let interactionAudio:AudioContext|undefined;
 function interactionSound(low=false){try{interactionAudio??=new AudioContext();const a=interactionAudio;void a.resume().catch(()=>{});const o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.setValueAtTime(low?130:330,a.currentTime);o.frequency.exponentialRampToValueAtTime(low?65:160,a.currentTime+.09);g.gain.setValueAtTime(.035,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.12);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.13);}catch{/* audio optional */}}
-function transferVisual(material:Material,from:T.Vector3,to:T.Vector3){if(transfers.length>=16)return;const model=createCargoModel(material);model.position.copy(from);scene.add(model);transfers.push({model,from,to,t:0});interactionSound();}
-function updateTransfers(dt:number){for(let i=transfers.length-1;i>=0;i--){const f=transfers[i];f.t=Math.min(1,f.t+dt/.38);f.model.position.lerpVectors(f.from,f.to,f.t);f.model.position.y+=Math.sin(Math.PI*f.t)*.35;f.model.rotation.y=f.t*2;if(f.t>=1){scene.remove(f.model);transfers.splice(i,1);}}}
+function transferVisual(material:Material,from:T.Vector3,to:T.Vector3){if(transfers.length>=16)return;const model=materialPiece(material);model.position.copy(from);scene.add(model);transfers.push({model,from,to,t:0});interactionSound();}
+function updateTransfers(dt:number){for(let i=transfers.length-1;i>=0;i--){const f=transfers[i];f.t=Math.min(1,f.t+dt/.38);f.model.position.lerpVectors(f.from,f.to,f.t);f.model.position.y+=Math.sin(Math.PI*f.t)*.35;f.model.rotation.y=f.t*2;if(f.t>=1){disposeArtisan(f.model);transfers.splice(i,1);}}}
 function carryPoint(){return camera.position.clone().add(new T.Vector3(0,-.65,-.5).applyAxisAngle(new T.Vector3(0,1,0),yaw));}
 type GroundPile={material:Material;count:number;x:number;y:number;z:number};
 const groundPiles:GroundPile[]=[];
@@ -245,11 +245,9 @@ function renderGroundPile(p:GroundPile){
  const old=groundModels.get(p);if(old){scene.remove(old);old.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});groundModels.delete(p);}
  if(p.count<=0)return;
  const g=new T.Group();g.position.set(p.x,p.y,p.z);
- const mat=p.material==='wood'||p.material==='plank'?bark:p.material==='fiber'||p.material==='rope'?groundFiberMaterial:limestone;
- for(let i=0;i<Math.min(48,p.count);i++){const geo=p.material==='wood'?new T.CylinderGeometry(.1,.12,.65,8):p.material==='fiber'||p.material==='rope'?new T.TorusGeometry(.16,.045,6,12):new T.BoxGeometry(.32,p.material==='plank'?.09:.22,.3);const o=part(g,geo,mat,(i%3-1)*.34,.13+Math.floor(i/6)*.23,(Math.floor(i/3)%2-.5)*.34);if(p.material==='wood')o.rotation.z=Math.PI/2;if(p.material==='fiber'||p.material==='rope')o.rotation.x=Math.PI/2;}
- g.scale.setScalar(Math.max(1,Math.cbrt(p.count/48)));scene.add(g);groundModels.set(p,g);
+ fillVerticalStack(g,{[p.material]:p.count},Math.min(3,.19*p.count));scene.add(g);groundModels.set(p,g);
 }
-const groundFiberMaterial=new T.MeshStandardMaterial({color:0xb7a26b,roughness:1});
+
 function nearbyPile(){return groundPiles.filter(p=>Math.hypot(camera.position.x-p.x,camera.position.z-p.z)<1.8).sort((a,b)=>Math.hypot(camera.position.x-a.x,camera.position.z-a.z)-Math.hypot(camera.position.x-b.x,camera.position.z-b.z))[0];}
 function dropGround(material:Material,all:boolean){
  const available=material==='stone'?carried:artisan.cargo[material];if(!Number.isSafeInteger(available)||available<=0)return;
