@@ -5,6 +5,7 @@ import type { WebGLPathTracer } from 'three-gpu-pathtracer';
 export class ExperimentalPathTracing {
   private tracer?: WebGLPathTracer;
   private generation = 0;
+  private substitutes: T.Material[] = [];
   private cameraMatrix = new T.Matrix4();
   private projection = new T.Matrix4();
   constructor(private renderer: T.WebGLRenderer, private status: (s: string) => void) {}
@@ -33,7 +34,31 @@ export class ExperimentalPathTracing {
       scene.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
       stage = 'BVH/escena';
-      tracer.setScene(scene, camera);
+      const snapshot = scene.clone(true);
+      const substitutes = new Map<T.Material, T.MeshStandardMaterial>();
+      const convert = (material: T.Material): T.Material => {
+        if (material instanceof T.MeshStandardMaterial) return material;
+        let replacement = substitutes.get(material);
+        if (!replacement) {
+          const source = material as T.Material & { color?: T.Color; map?: T.Texture | null };
+          replacement = new T.MeshStandardMaterial({
+            color: source.color?.isColor ? source.color.clone() : new T.Color(0x87966b),
+            map: source.map?.isTexture ? source.map : null,
+            roughness: .85, side: material.side, opacity: material.opacity,
+            transparent: material.transparent, alphaTest: material.alphaTest
+          });
+          substitutes.set(material, replacement);
+          this.substitutes.push(replacement);
+        }
+        return replacement;
+      };
+      snapshot.traverse(object => {
+        if (object instanceof T.Mesh) {
+          object.material = Array.isArray(object.material) ? object.material.map(convert) : convert(object.material);
+        }
+      });
+      snapshot.updateMatrixWorld(true);
+      tracer.setScene(snapshot, camera);
       this.cameraMatrix.copy(camera.matrixWorld);
       this.projection.copy(camera.projectionMatrix);
       this.status('PT · escena estática');
@@ -50,6 +75,8 @@ export class ExperimentalPathTracing {
     const tracer = this.tracer;
     this.tracer = undefined;
     tracer?.dispose();
+    for (const material of this.substitutes) material.dispose();
+    this.substitutes = [];
   }
   render(camera: T.PerspectiveCamera): boolean {
     const tracer = this.tracer;
