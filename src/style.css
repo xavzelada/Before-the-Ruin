@@ -95,3 +95,7 @@ button.selected,#constructionButton,#confirmBuild{background:var(--gold);color:v
 #compass span{position:absolute;transform:translateX(-50%);white-space:nowrap}.compass-mark{top:0;font-weight:700}.compass-poi{top:23px;color:#f6d28c;font-size:10px}.compass-center{position:absolute;left:50%;top:15px;width:1px;height:6px;background:white}
 #hint{top:auto;bottom:110px;max-width:65vw;white-space:normal;text-align:center;font-size:12px}#hint[hidden]{display:none}
 @media(max-width:700px){#compass{top:calc(max(8px,env(safe-area-inset-top)) + 38px);width:44vw}#hint{bottom:115px}}
+
+/* Touch controls: optical centering, no text overflow. */
+.touch-icon{display:none;width:26px;height:26px;flex:none;pointer-events:none}
+@media(pointer:coarse){#moveButtons button,#action,#buildControls button:not([hidden]),#smartControls button:not([hidden]){display:grid;place-items:center;padding:0!important;line-height:1;min-width:44px;min-height:44px}#moveButtons button .touch-icon,#action .touch-icon,#buildControls .touch-icon,#smartControls .touch-icon{display:block}#action .control-label,#buildControls .control-label,#smartControls .control-label{display:none}#buildControls button,#smartControls button{width:48px;height:48px}#app.menu-open #moveButtons{visibility:hidden}}
