@@ -59,3 +59,6 @@ button.selected,#constructionButton,#confirmBuild{background:var(--gold);color:v
 
 /* Menus must remain above the game and scroll independently on touch. */
 @media(pointer:coarse),(max-width:600px){html,body,#app{touch-action:auto}#app.menu-open #stick,#app.menu-open #action,#app.menu-open .toolbar,#app.menu-open #hint,#app.menu-open .cross{visibility:hidden}#market:not([hidden]){position:fixed;display:block;z-index:20;top:auto;bottom:0;max-height:75dvh;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}#market header{position:sticky;top:-12px;z-index:3;background:var(--obsidian);padding:8px 0}#market .buildTabs{top:60px}#market #closeMarket{flex-shrink:0;min-height:44px}#market[hidden]{display:none!important}}
+
+.junction-filter{display:grid;gap:6px;margin:12px 0;color:#ebd7b5;font-weight:600}
+.junction-filter select{width:100%;min-height:44px;border:1px solid #806346;border-radius:6px;background:#29231e;color:#f4e5ce;padding:8px 12px;font:inherit}
