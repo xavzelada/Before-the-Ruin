@@ -5,7 +5,7 @@ import {beltStrip} from './belt-geometry';
 import {buildPath, beltPoint, beltTangent, beltLength, arcParameter, BELT_WIDTH, samples, distance, nearestAnchor, validPath, type Anchor, type Position} from './belt-path';
 import * as T from 'three';
 import './style.css';
-import {terrainMaterial,decorate,atmosphere,jungle} from './art';
+import {terrainMaterial,decorate,atmosphere,jungle,surfaceMaps} from './art';
 import {Monument, DEMO_BLOCKS} from './monument';
 import {Automation,machines,PowerNetwork,wheelPower,wheelUpgradeCosts,wheelPrice,type PowerWheel} from './automation';
 import {Research, technologies} from './research';
@@ -38,8 +38,8 @@ type Resource='stone'|'wood'|'fiber';const economy=new Economy(true);const resea
 const nodes:T.Mesh[]=[];let seed=42;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
 function resource(kind:Resource,g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){const o=mesh(g,m,x,y,z);o.userData.kind=kind;o.userData.hp=8;o.userData.id=nodes.length;nodes.push(o);return o;}
 function rockGeometry(radius:number){const g=new T.IcosahedronGeometry(radius,2);const p=g.attributes.position;const v=new T.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=1+.13*Math.sin(v.x*8+v.y*4)*Math.cos(v.z*7)+.08*Math.sin(v.z*15+v.x*9);v.multiplyScalar(n);v.y*=.76;p.setXYZ(i,v.x,v.y,v.z);}g.computeVertexNormals();return g;}
-const rock=mat(0x777b80), bark=mat(0x76543b), leaves=mat(0x486d42), grass=mat(0x8b9d49);
-mesh(new T.PlaneGeometry(14,12),mat(0xb9a48b),-29,.04,14).rotation.x=-Math.PI/2;const limestone=mat(0xcbbd9e);for(let i=0;i<35;i++){random();random();random();random();random();random();random();random();random();const x=-24-(i%7)*1.65,z=18-Math.floor(i/7)*1.65;const o=resource('stone',new T.BoxGeometry(1.48,1.15,1.48),limestone,x,.58,z);o.userData.quarry=true;const seam=new T.LineSegments(new T.EdgesGeometry(o.geometry),new T.LineBasicMaterial({color:0x93836c}));o.add(seam);}
+const rock=new T.MeshStandardMaterial({color:0x777b80,...surfaceMaps('stone')}), bark=new T.MeshStandardMaterial({color:0x76543b,...surfaceMaps('wood')}), leaves=new T.MeshStandardMaterial({color:0x486d42,...surfaceMaps('leaf')}), grass=new T.MeshStandardMaterial({color:0x8b9d49,...surfaceMaps('leaf')});
+mesh(new T.PlaneGeometry(14,12),mat(0xb9a48b),-29,.04,14).rotation.x=-Math.PI/2;const limestone=new T.MeshStandardMaterial({color:0xcbbd9e,...surfaceMaps('stone')});for(let i=0;i<35;i++){random();random();random();random();random();random();random();random();random();const x=-24-(i%7)*1.65,z=18-Math.floor(i/7)*1.65;const o=resource('stone',new T.BoxGeometry(1.48,1.15,1.48),limestone,x,.58,z);o.userData.quarry=true;const seam=new T.LineSegments(new T.EdgesGeometry(o.geometry),new T.LineBasicMaterial({color:0x93836c}));o.add(seam);}
 for(let i=0;i<7;i++){mesh(new T.BoxGeometry(1.6,1.8,1.6),limestone,-24-i*1.65,.9,9.7);mesh(new T.BoxGeometry(1.6,2.5,1.6),limestone,-24-i*1.65,1.25,8);}
 for(let i=0;i<65;i++){const x=(random()-.5)*100,z=(random()-.5)*100;if(Math.abs(x)<12||Math.abs(x-30)<7)continue;const tree=resource('wood',new T.CylinderGeometry(.2,.4,4,7),bark,x,2,z);for(let j=0;j<4;j++){const a=j*Math.PI/2;const crown=mesh(new T.IcosahedronGeometry(1.35,1),leaves,x+Math.cos(a)*.85,4.3+(j%2)*.55,z+Math.sin(a)*.85);crown.scale.set(1.2,.85,1.1);tree.attach(crown);}if(x<-21&&x>-38&&z>4&&z<22)tree.position.x-=19;}
 for(let i=0;i<45;i++){const x=(random()-.5)*35,z=(random()-.5)*30;const plant=resource('fiber',new T.ConeGeometry(.23,.65,5),grass,x,.32,z);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;const blade=new T.Mesh(new T.SphereGeometry(.22,5,3),grass);blade.scale.set(.45,2.2,.65);blade.position.set(Math.cos(a)*.2,.04,Math.sin(a)*.2);blade.rotation.z=.7;blade.rotation.y=a;plant.add(blade);}}
