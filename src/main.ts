@@ -5,7 +5,7 @@ import {beltStrip} from './belt-geometry';
 import {buildPath, beltPoint, beltTangent, beltLength, arcParameter, BELT_WIDTH, samples, distance, nearestAnchor, validPath, type Anchor, type Position} from './belt-path';
 import * as T from 'three';
 import './style.css';
-import {terrainMaterial,decorate,atmosphere} from './art';
+import {terrainMaterial,decorate,atmosphere,jungle} from './art';
 import {Monument, DEMO_BLOCKS} from './monument';
 import {Automation,machines,PowerNetwork,wheelPower,wheelUpgradeCosts,wheelPrice,type PowerWheel} from './automation';
 import {Research, technologies} from './research';
@@ -43,7 +43,7 @@ mesh(new T.PlaneGeometry(14,12),mat(0xb9a48b),-29,.04,14).rotation.x=-Math.PI/2;
 for(let i=0;i<7;i++){mesh(new T.BoxGeometry(1.6,1.8,1.6),limestone,-24-i*1.65,.9,9.7);mesh(new T.BoxGeometry(1.6,2.5,1.6),limestone,-24-i*1.65,1.25,8);}
 for(let i=0;i<65;i++){const x=(random()-.5)*100,z=(random()-.5)*100;if(Math.abs(x)<12||Math.abs(x-30)<7)continue;const tree=resource('wood',new T.CylinderGeometry(.2,.4,4,7),bark,x,2,z);for(let j=0;j<4;j++){const a=j*Math.PI/2;const crown=mesh(new T.IcosahedronGeometry(1.35,1),leaves,x+Math.cos(a)*.85,4.3+(j%2)*.55,z+Math.sin(a)*.85);crown.scale.set(1.2,.85,1.1);tree.attach(crown);}if(x<-21&&x>-38&&z>4&&z<22)tree.position.x-=19;}
 for(let i=0;i<45;i++){const x=(random()-.5)*35,z=(random()-.5)*30;const plant=resource('fiber',new T.ConeGeometry(.23,.65,5),grass,x,.32,z);for(let j=0;j<5;j++){const a=j*Math.PI*2/5;const blade=new T.Mesh(new T.SphereGeometry(.22,5,3),grass);blade.scale.set(.45,2.2,.65);blade.position.set(Math.cos(a)*.2,.04,Math.sin(a)*.2);blade.rotation.z=.7;blade.rotation.y=a;plant.add(blade);}}
-const animateEnvironment=decorate(scene);const atmosphericEffects=atmosphere(scene);
+const animateEnvironment=decorate(scene);const atmosphericEffects=atmosphere(scene);const tropicalForest=jungle(scene);
 type StationKind=Shop|'deposit'|'trade';
 type Station={name:string;x:number;z:number;kind:StationKind;rotation:number;group?:T.Group;materials?:T.Material[]};
 const stationLabels:Record<StationKind,string>={deposit:'Almacén de piedra',trade:'Mercado',stone:'Banco de piedra',wood:'Banco de madera',fiber:'Banco de fibras',transport:'Banco de transporte',mechanics:'Banco de mecánica'};
@@ -321,7 +321,7 @@ app.classList.add('intro-open');
 const introQuality=document.querySelector<HTMLSelectElement>('#introQuality')!;
 const introMotion=document.querySelector<HTMLInputElement>('#introMotion')!;
 try{const q=localStorage.getItem('btr-quality');if(q&&['low','medium','high'].includes(q))introQuality.value=q;introMotion.checked=localStorage.getItem('btr-motion')!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches;}catch{}
-function applyIntroQuality(){const q=introQuality.value;atmosphericEffects.quality(q);renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?1:q==='high'?2:1.5));renderer.shadowMap.enabled=q!=='low';sun.shadow.radius=q==='high'?4:2;rim.visible=q!=='low';sun.shadow.mapSize.set(q==='high'?2048:1024,q==='high'?2048:1024);sun.shadow.map?.dispose();sun.shadow.map=null;try{localStorage.setItem('btr-quality',q);}catch{}}
+function applyIntroQuality(){const q=introQuality.value;atmosphericEffects.quality(q);tropicalForest.quality(q);renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?1:q==='high'?2:1.5));renderer.shadowMap.enabled=q!=='low';sun.shadow.radius=q==='high'?4:2;rim.visible=q!=='low';sun.shadow.mapSize.set(q==='high'?2048:1024,q==='high'?2048:1024);sun.shadow.map?.dispose();sun.shadow.map=null;try{localStorage.setItem('btr-quality',q);}catch{}}
 introQuality.onchange=applyIntroQuality;applyIntroQuality();
 introMotion.onchange=()=>{try{localStorage.setItem('btr-motion',introMotion.checked?'on':'off');}catch{}};
 for(const [buttonId,panelId] of [['introSettings','introOptions'],['introHelp','introControls']]){const button=document.getElementById(buttonId)!;const panel=document.getElementById(panelId)!;button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));};}
