@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {surfaceMaps} from './art';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { capacity, recipeFor, PORT_OFFSET, type InstalledMachine, type MachineId } from './workshop';
@@ -7,7 +8,9 @@ import type { Material } from './economy';
 // Shared, warm materials: timber, limestone, copper/bronze and dark iron.
 const surface = (color:number, roughness=.8, metalness=0) => new T.MeshStandardMaterial({color,roughness,metalness});
 const wood=surface(0x855539), honey=surface(0xb7834d), endwood=surface(0x503524);
+for(const m of [wood,honey,endwood]){Object.assign(m,surfaceMaps('wood'));m.normalScale.set(.55,.55);}
 const stone=surface(0xc9b99b,.94), cut=surface(0xe0d5bb,.82), polished=surface(0xe9dfc8,.4);
+for(const m of [stone,cut]){Object.assign(m,surfaceMaps('stone'));m.normalScale.set(.35,.35);}
 const iron=surface(0x353432,.64,.35), bronze=surface(0xb08046,.48,.5);
 const fiber=surface(0xcba66d,.97), rope=surface(0xab8550,.95), copper=surface(0x986345,.55,.35);
 const Y=new T.Vector3(0,1,0);
@@ -76,8 +79,7 @@ function batch(g:T.Group){
     const original=child.geometry;
     const geo=original.index?original.toNonIndexed():original.clone();
     geo.applyMatrix4(child.matrix);
-    // All primitives share position/normal; unneeded UVs increase memory.
-    geo.deleteAttribute('uv');
+    // Preserve texture coordinates across batching; all primitives provide UVs.
     const list=byMaterial.get(child.material)??[];
     list.push(geo);byMaterial.set(child.material,list);
     g.remove(child);original.dispose();
