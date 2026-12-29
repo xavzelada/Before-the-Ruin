@@ -19,11 +19,22 @@ export function atmosphere(scene:T.Scene){
    const beam=new T.Mesh(geometry,material);beam.position.set(x,7,z);beam.rotation.set(0,angle,-.58);group.add(beam);
   }
  }
- const mistMaterial=new T.MeshBasicMaterial({map:texture,color:0xbad2c0,transparent:true,opacity:.07,depthWrite:false,side:T.DoubleSide});
- const mistGeometry=new T.PlaneGeometry(18,4);
- const mist=new T.Group();group.add(mist);
- for(let i=0;i<8;i++){const p=new T.Mesh(mistGeometry,mistMaterial);p.position.set(-45+(i%4)*30,1.6,-45+Math.floor(i/4)*90);p.rotation.y=i*.73;mist.add(p);}
- return {quality(q:string){group.visible=q!=='low';mist.visible=q==='high';material.opacity=q==='high'?.13:.07;},update(time:number){mist.position.x=Math.sin(time*.00015)*2;material.opacity=Math.max(.035,material.opacity);}};
+ const mistUniforms={time:{value:0},density:{value:.075},steps:{value:12},sunDirection:{value:new T.Vector3(-38,48,32).normalize()}};
+ const mistMaterial=new T.ShaderMaterial({uniforms:mistUniforms,transparent:true,depthWrite:false,side:T.BackSide,
+ vertexShader:`varying vec3 worldPoint;void main(){worldPoint=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(worldPoint,1.0);}`,
+ fragmentShader:`varying vec3 worldPoint;uniform float time;uniform float density;uniform int steps;uniform vec3 sunDirection;
+ void main(){vec3 ray=normalize(worldPoint-cameraPosition);vec3 inv=1.0/(ray+vec3(0.00001));vec3 a=(vec3(-19.0,0.0,-19.0)-cameraPosition)*inv;vec3 b=(vec3(19.0,6.0,19.0)-cameraPosition)*inv;
+ // The proxy is translated in world space; derive its bounds from the supplied center.
+ vec3 lo=min(a,b),hi=max(a,b);float nearT=max(0.0,max(lo.x,max(lo.y,lo.z)));float farT=min(hi.x,min(hi.y,hi.z));if(farT<=nearT)discard;
+ float dt=(farT-nearT)/float(steps);float optical=0.0;
+ for(int i=0;i<24;i++){if(i>=steps)break;vec3 p=cameraPosition+ray*(nearT+(float(i)+.5)*dt);float noise=.55+.25*sin(p.x*.32+p.z*.21+time*.12)+.2*sin(p.z*.63-p.x*.17-time*.08);optical+=density*exp(-p.y*.65)*max(0.0,noise)*dt;}
+ float phase=.65+.35*pow(max(0.0,dot(ray,sunDirection)),4.0);gl_FragColor=vec4(vec3(.72,.81,.74)*phase,1.0-exp(-optical));
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`});
+ const mist=new T.Mesh(new T.BoxGeometry(38,6,38),mistMaterial);mist.position.y=3;group.add(mist);
+ return {quality(q:string){group.visible=q!=='low';mist.visible=q==='high';mistUniforms.steps.value= q==='high'?16:8;material.opacity=q==='high'?.13:.07;},update(time:number){mistUniforms.time.value=time*.001;}};
+
 }
 
 /** Decorative forest outside the construction footprint; no resource IDs change. */
@@ -78,8 +89,12 @@ export function jungle(scene:T.Scene){
   for(let j=0;j<8;j++){put(ferns,ng,x,.04,z,size*.34,size,1,.85+j%2*.25,j*Math.PI/4,0);ferns.setColorAt(ng++,color.setHSL(.26,.6,.32+rand()*.17));}
  }
  const wind={value:0};
+ const transmission={value:.45};
+ const lightDirection={value:new T.Vector3(-38,48,32).normalize()};
  leaf.onBeforeCompile=shader=>{
-  shader.uniforms.jungleTime=wind;
+  shader.uniforms.jungleTime=wind;shader.uniforms.leafTransmission=transmission;shader.uniforms.leafSunDirection=lightDirection;
+  shader.fragmentShader='uniform float leafTransmission; uniform vec3 leafSunDirection;\n'+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`vec3 leafLightView=normalize(mat3(viewMatrix)*leafSunDirection);float leafBack=pow(max(0.0,dot(-normal,leafLightView)),1.5);float leafForward=pow(max(0.0,dot(normalize(vViewPosition),-leafLightView)),3.0);outgoingLight+=diffuseColor.rgb*vec3(1.0,.83,.38)*leafTransmission*leafBack*(.25+.75*leafForward);\n#include <opaque_fragment>`);
   shader.vertexShader='uniform float jungleTime;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   #ifdef USE_INSTANCING
@@ -90,7 +105,7 @@ export function jungle(scene:T.Scene){
  };
  const full=[nt,nr,nc,nb,np,nf,ng,nv];const meshes=[trunks,roots,crowns,blades,palms,fronds,ferns,vines];
  meshes.forEach((m,i)=>{m.count=full[i];m.castShadow=i===0||i===1||i===2||i===4;m.receiveShadow=true;m.instanceMatrix.needsUpdate=true;group.add(m);});
- return {quality(q:string){const factor=q==='low'?.45:q==='medium'?.75:1;meshes.forEach((m,i)=>{m.count=Math.floor(full[i]*factor);m.castShadow=q!=='low'&&(i===0||i===1||i===2||i===4);});},update(time:number){wind.value=time*.001;}};
+ return {quality(q:string){transmission.value=q==='low'?.12:q==='medium'?.32:.55;const factor=q==='low'?.45:q==='medium'?.75:1;meshes.forEach((m,i)=>{m.count=Math.floor(full[i]*factor);m.castShadow=q!=='low'&&(i===0||i===1||i===2||i===4);});},update(time:number){wind.value=time*.001;}};
 }
 
 const surfaceCache=new Map<string,{normalMap:T.DataTexture;roughnessMap:T.DataTexture;map:T.DataTexture}>();
