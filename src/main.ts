@@ -1,3 +1,5 @@
+import {createQuarry} from './quarry';
+import {naturalMaterial} from './terrainShader';
 import {livingGrass} from './grass';
 import {junctionCatalog,makeJunction,inputs as junctionInputs,outputs as junctionOutputs,junctionPort,junctionDirection,insideJunction,isMaterial,sideNames,materialKeys,type Junction,type JunctionKind} from './junction';
 import {createJunctionVisual,updateJunctionVisual,disposeJunctionVisual,createPortPreview,disposePortPreview,type JunctionVisual} from './junction-visuals';
@@ -11,7 +13,7 @@ import {SSAOPass} from 'three/addons/postprocessing/SSAOPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
-import {terrainMaterial,decorate,atmosphere,jungle,surfaceMaps} from './art';
+import {decorate,atmosphere,jungle,surfaceMaps} from './art';
 import {Monument, DEMO_BLOCKS} from './monument';
 import {Automation,machines,PowerNetwork,wheelPower,wheelUpgradeCosts,wheelPrice,type PowerWheel} from './automation';
 import {Research, technologies} from './research';
@@ -24,7 +26,7 @@ const hudPaths:Record<string,string>={"stone":"M3 17 5 8 12 3 20 8 22 17 16 21 7
 function hudIcon(name:string){return '<svg class="hud-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+hudPaths[name]+'"/></svg>';}
 function hudLabel(name:string,label:string){return '<span class="desktop-only">'+label+'</span><span class="mobile-only">'+hudIcon(name)+'</span>';}
 function hudResource(name:string,label:string,value:number){return '<span class="resource" title="'+label+'" aria-label="'+label+' '+value+'"><span class="desktop-only">'+label+' </span><span class="mobile-only">'+hudIcon(name)+'</span>'+value+'</span>';}
-app.innerHTML='<div class="hud"><small>BEFORE THE RUIN</small><strong>Modo de pruebas · Construcción gratis</strong><div id="inventory">Piedra 0 · Madera 0 · Fibra 0</div></div><div id="hint">Explora la cantera</div><div class="cross">+</div><div id="stick"><i></i></div><button id="action">Recoger</button><div id="intro"><section class="intro-panel"><span class="intro-eyebrow">MESOAMÉRICA · ERA CLÁSICA</span><h1>Before<br>the Ruin</h1><p>Antes de las cenizas, una civilización.</p><nav aria-label="Menú principal"><button id="start">Entrar a la expedición</button><button id="introSettings" aria-expanded="false">Configuración</button><button id="introHelp" aria-expanded="false">Controles</button></nav><section id="introOptions" hidden><label for="introQuality">Calidad gráfica</label><select id="introQuality"><option value="low">Baja</option><option value="medium" selected>Media</option><option value="high">Alta</option></select><label><input id="introMotion" type="checkbox" checked> Recorrido cinematográfico</label></section><p id="introControls" hidden>PC: WASD, ratón, E para interactuar, Q para construir. Táctil: palanca izquierda, arrastra para mirar y botón de acción.</p><small>v0.20.15 · Prototipo</small></section></div>';
+app.innerHTML='<div class="hud"><small>BEFORE THE RUIN</small><strong>Modo de pruebas · Construcción gratis</strong><div id="inventory">Piedra 0 · Madera 0 · Fibra 0</div></div><div id="hint">Explora la cantera</div><div class="cross">+</div><div id="stick"><i></i></div><button id="action">Recoger</button><div id="intro"><section class="intro-panel"><span class="intro-eyebrow">MESOAMÉRICA · ERA CLÁSICA</span><h1>Before<br>the Ruin</h1><p>Antes de las cenizas, una civilización.</p><nav aria-label="Menú principal"><button id="start">Entrar a la expedición</button><button id="introSettings" aria-expanded="false">Configuración</button><button id="introHelp" aria-expanded="false">Controles</button></nav><section id="introOptions" hidden><label for="introQuality">Calidad gráfica</label><select id="introQuality"><option value="low">Baja</option><option value="medium" selected>Media</option><option value="high">Alta</option></select><label><input id="introMotion" type="checkbox" checked> Recorrido cinematográfico</label></section><p id="introControls" hidden>PC: WASD, ratón, E para interactuar, Q para construir. Táctil: palanca izquierda, arrastra para mirar y botón de acción.</p><small>v0.20.16 · Prototipo</small></section></div>';
 const scene=new T.Scene();scene.background=new T.Color(0xc7d9dc);scene.fog=new T.FogExp2(0xc7d9dc,.010);
 const PLAYER_EYE_HEIGHT=1.63;
 const camera=new T.PerspectiveCamera(70,innerWidth/innerHeight,.1,300);camera.position.set(0,PLAYER_EYE_HEIGHT,12);camera.rotation.order='YXZ';
@@ -38,7 +40,7 @@ const rim=new T.DirectionalLight(0xc4dfff,.35);rim.position.set(35,20,-45);scene
 renderer.toneMappingExposure=.94;
 const mat=(color:number)=>new T.MeshStandardMaterial({color,roughness:.9});
 function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;}
-mesh(new T.PlaneGeometry(200,200),terrainMaterial(),0,0,0).rotation.x=-Math.PI/2;
+mesh(new T.PlaneGeometry(200,200),naturalMaterial(false),0,0,0).rotation.x=-Math.PI/2;
 mesh(new T.PlaneGeometry(9,200),new T.MeshStandardMaterial({color:0x448f9c,roughness:.3}),30,.03,0).rotation.x=-Math.PI/2;
 mesh(new T.PlaneGeometry(20,20),mat(0xb9a07a),0,.02,-22).rotation.x=-Math.PI/2;
 type Resource='stone'|'wood'|'fiber';const economy=new Economy(true);const research=new Research(economy);const automation=new Automation(economy,research);const powerNetwork=new PowerNetwork(economy);const inventory=economy.inventory;const workshop=new Workshop(economy);const conveyors=new Conveyors(economy,workshop);let tool:Resource='stone';
@@ -48,14 +50,10 @@ function rockGeometry(radius:number){const g=new T.IcosahedronGeometry(radius,2)
 const rock=new T.MeshStandardMaterial({color:0x777b80,...surfaceMaps('stone')}), bark=new T.MeshStandardMaterial({color:0x76543b,...surfaceMaps('wood')}), leaves=new T.MeshStandardMaterial({color:0x486d42,...surfaceMaps('leaf')}), grass=new T.MeshStandardMaterial({color:0x8b9d49,...surfaceMaps('leaf')});
 // Natural volcanic outcrop, with a flat southern service apron.
 const limestone=new T.MeshStandardMaterial({color:0x9b907d,...surfaceMaps('stone'),roughness:.94});
-const quarryRock=new T.MeshStandardMaterial({color:0x857e70,...surfaceMaps('stone'),roughness:1});
-const quarryGeometry=new T.PlaneGeometry(42,24,84,48);quarryGeometry.rotateX(-Math.PI/2);
-const qp=quarryGeometry.attributes.position;
-for(let i=0;i<qp.count;i++){const x=qp.getX(i),z=qp.getZ(i);const edge=Math.max(0,1-Math.pow(Math.abs(x)/21,4))*Math.max(0,1-Math.pow(Math.abs(z)/12,4));const face=Math.min(1,Math.max(0,(11-z)/2));const ridge=14+3*Math.sin(x*.22)+2*Math.cos(z*.45+x*.15);const terrace=z>6?Math.min(ridge,3.2):z>1?Math.min(ridge,7.5):ridge;qp.setY(i,Math.max(0,edge*face*(terrace+.45*Math.sin(x*2.1+z*1.7)+.3*Math.cos(x*3.7-z*2.2))));}quarryGeometry.computeVertexNormals();
-mesh(quarryGeometry,quarryRock,-20,0,3);
+createQuarry(scene);
 for(let i=0;i<35;i++){random();random();random();random();random();random();random();random();const x=-39+(i%35)*1.08,z=15.6+Math.sin(i*1.7)*.22;const g=new T.IcosahedronGeometry(1,2);const p=g.attributes.position;for(let j=0;j<p.count;j++){const a=p.getX(j),b=p.getY(j),c=p.getZ(j);const n=1+.12*Math.sin(a*9+b*7+c*5+i);p.setXYZ(j,a*.68*n,b*.85*n,c*.68*n);}g.computeVertexNormals();const o=resource('stone',g,limestone,x,.72,z);o.userData.quarry=true;}
 
-for(let i=0;i<7;i++){mesh(new T.BoxGeometry(1.6,1.8,1.6),limestone,-24-i*1.65,.9,9.7);mesh(new T.BoxGeometry(1.6,2.5,1.6),limestone,-24-i*1.65,1.25,8);}
+
 for(let i=0;i<65;i++){const x=(random()-.5)*100,z=(random()-.5)*100;if(Math.abs(x)<12||Math.abs(x-30)<7)continue;const tree=resource('wood',new T.CylinderGeometry(.2,.4,4,7),bark,x,2,z);for(let j=0;j<4;j++){const a=j*Math.PI/2;const crown=mesh(new T.IcosahedronGeometry(1.35,1),leaves,x+Math.cos(a)*.85,4.3+(j%2)*.55,z+Math.sin(a)*.85);crown.scale.set(1.2,.85,1.1);tree.attach(crown);}if(x<-21&&x>-38&&z>4&&z<22)tree.position.x-=19;}
 const fiberBlade=new T.PlaneGeometry(1,1,1,6);const fiberVertices=fiberBlade.attributes.position;
 for(let i=0;i<fiberVertices.count;i++){const y=fiberVertices.getY(i)+.5;fiberVertices.setXYZ(i,fiberVertices.getX(i)*Math.sin(Math.PI*y),y,.55*y*y);}fiberBlade.computeVertexNormals();
@@ -356,7 +354,7 @@ function configurePost(q:string){
 }
 function applyIntroQuality(){const q=introQuality.value;atmosphericEffects.quality(q);tropicalForest.quality(q);grassField.quality(q);animateEnvironment.quality(q);renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?1:q==='high'?2:1.5));renderer.shadowMap.enabled=q!=='low';sun.shadow.radius=q==='high'?4:2;rim.visible=q!=='low';sun.shadow.mapSize.set(q==='high'?2048:1024,q==='high'?2048:1024);sun.shadow.map?.dispose();sun.shadow.map=null;configurePost(q);try{localStorage.setItem('btr-quality',q);}catch{}}
 const graphicsHUD=document.createElement('div');graphicsHUD.id='graphicsHUD';graphicsHUD.style.cssText='position:absolute;top:8px;right:8px;z-index:30;display:flex;align-items:center;gap:8px;padding:5px 8px;background:rgba(15,24,19,.82);color:white;border-radius:6px;font:12px system-ui;pointer-events:auto';
-graphicsHUD.innerHTML='<span>v0.20.15</span><label for="liveQuality">Gráficos</label><select id="liveQuality" aria-label="Calidad gráfica durante la partida"><option value="low">Baja</option><option value="medium">Media</option><option value="high">Alta</option></select>';
+graphicsHUD.innerHTML='<span>v0.20.16</span><label for="liveQuality">Gráficos</label><select id="liveQuality" aria-label="Calidad gráfica durante la partida"><option value="low">Baja</option><option value="medium">Media</option><option value="high">Alta</option></select>';
 app.append(graphicsHUD);
 const compass=document.createElement('div');compass.id='compass';compass.setAttribute('aria-label','Brújula');app.append(compass);
 const compassMarks=['N','NE','E','SE','S','SO','O','NO'];
