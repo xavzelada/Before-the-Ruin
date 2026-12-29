@@ -90,19 +90,11 @@ export function jungle(scene:T.Scene){
  }
  const wind={value:0};
  const transmission={value:.45};
- const lightDirection={value:new T.Vector3(-38,48,32).normalize()};
- leaf.onBeforeCompile=shader=>{
-  shader.uniforms.jungleTime=wind;shader.uniforms.leafTransmission=transmission;shader.uniforms.leafSunDirection=lightDirection;
-  shader.fragmentShader='uniform float leafTransmission; uniform vec3 leafSunDirection;\n'+shader.fragmentShader;
-  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`vec3 leafLightView=normalize(mat3(viewMatrix)*leafSunDirection);float leafBack=pow(max(0.0,dot(-normal,leafLightView)),1.5);float leafForward=pow(max(0.0,dot(normalize(vViewPosition),-leafLightView)),3.0);outgoingLight+=diffuseColor.rgb*vec3(1.0,.83,.38)*leafTransmission*leafBack*(.25+.75*leafForward);\n#include <opaque_fragment>`);
-  shader.vertexShader='uniform float jungleTime;\n'+shader.vertexShader;
-  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  #ifdef USE_INSTANCING
-   float phase=instanceMatrix[3].x*.19+instanceMatrix[3].z*.13;
-   transformed.x+=sin(jungleTime*1.3+phase+position.y)*.045*max(0.0,position.y);
-   transformed.z+=cos(jungleTime*.9+phase)*.025*max(0.0,position.y);
-  #endif`);
- };
+ const palmLeaf=leaf.clone(),fernLeaf=leaf.clone();
+ fronds.material=palmLeaf;ferns.material=fernLeaf;
+ configureScattering(leaf,'leaf',transmission,wind);
+ configureScattering(palmLeaf,'palm',transmission,wind);
+ configureScattering(fernLeaf,'fern',transmission,wind);
  const full=[nt,nr,nc,nb,np,nf,ng,nv];const meshes=[trunks,roots,crowns,blades,palms,fronds,ferns,vines];
  meshes.forEach((m,i)=>{m.count=full[i];m.castShadow=i===0||i===1||i===2||i===4;m.receiveShadow=true;m.instanceMatrix.needsUpdate=true;group.add(m);});
  return {quality(q:string){transmission.value=q==='low'?.12:q==='medium'?.32:.55;const factor=q==='low'?.45:q==='medium'?.75:1;meshes.forEach((m,i)=>{m.count=Math.floor(full[i]*factor);m.castShadow=q!=='low'&&(i===0||i===1||i===2||i===4);});},update(time:number){wind.value=time*.001;}};
@@ -127,4 +119,51 @@ export function surfaceMaps(kind:'stone'|'wood'|'leaf'|'soil'){
  }
  const tex=(data:Uint8Array,srgb=false)=>{const t=new T.DataTexture(data,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.needsUpdate=true;return t;};
  const maps={normalMap:tex(normal),roughnessMap:tex(rough),map:tex(albedo,true)};surfaceCache.set(kind,maps);return maps;
+}
+
+type ScatterKind='leaf'|'palm'|'fern'|'stone';
+const thicknessCache=new Map<ScatterKind,T.DataTexture>();
+function thicknessMap(kind:ScatterKind){
+ const existing=thicknessCache.get(kind);if(existing)return existing;
+ const n=64,data=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const u=x/(n-1),v=y/(n-1),center=Math.abs(u-.5);
+  const midrib=Math.exp(-center*55),veins=Math.pow(Math.max(0,Math.cos(v*65+center*28)),18);
+  const base=kind==='stone'?.84:kind==='palm'?.48:kind==='fern'?.16:.32;
+  const t=T.MathUtils.clamp(base+.32*midrib+.15*veins-.12*center,0,1);
+  const i=(y*n+x)*4;data.set([t*255,t*255,t*255,255],i);
+ }
+ const map=new T.DataTexture(data,n,n);map.magFilter=T.LinearFilter;map.minFilter=T.LinearFilter;map.needsUpdate=true;thicknessCache.set(kind,map);return map;
+}
+export function configureScattering(material:T.MeshStandardMaterial,kind:ScatterKind,strength={value:.04},wind={value:0}){
+ const direction=new T.Vector3(-38,48,32).normalize();
+ const absorption=kind==='stone'?new T.Vector3(1.2,2.4,3.8):new T.Vector3(2.1,.85,4.4);
+ material.customProgramCacheKey=()=> 'btr-scatter-v3-'+kind;
+ material.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,{btrTime:wind,btrScatter:strength,btrThickness:{value:thicknessMap(kind)},btrAbsorption:{value:absorption},btrSun:{value:direction}});
+  shader.vertexShader='uniform float btrTime; varying vec2 btrUV;\\n'.replace('\\n','\n')+shader.vertexShader;
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  btrUV=uv;
+  #ifdef USE_INSTANCING
+   float phase=instanceMatrix[3].x*.19+instanceMatrix[3].z*.13;
+   transformed.x+=sin(btrTime*1.3+phase+position.y)*.045*max(0.0,position.y)*${kind==='stone'?'0.0':'1.0'};
+   transformed.z+=cos(btrTime*.9+phase)*.025*max(0.0,position.y)*${kind==='stone'?'0.0':'1.0'};
+  #endif`);
+  shader.fragmentShader='varying vec2 btrUV; uniform float btrScatter; uniform sampler2D btrThickness; uniform vec3 btrAbsorption; uniform vec3 btrSun;\n'+shader.fragmentShader;
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 Ls=normalize(mat3(viewMatrix)*btrSun);
+   float thick=texture2D(btrThickness,btrUV).r;
+   float spread=(texture2D(btrThickness,btrUV+vec2(.012,0.0)).r+texture2D(btrThickness,btrUV-vec2(.012,0.0)).r)*.5;
+   thick=mix(thick,spread,.3);
+   float back=max(0.0,dot(-normal,Ls));
+   float wrap=max(0.0,(dot(normal,Ls)+.35)/1.35);
+   float phase=pow(max(0.0,dot(normalize(vViewPosition),-Ls)),2.0);
+   vec3 attenuation=exp(-btrAbsorption*thick);
+   float visibility=1.0;
+   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    visibility=getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+   #endif
+   outgoingLight+=diffuseColor.rgb*attenuation*btrScatter*(back*(.3+.7*phase)+wrap*.12)*visibility;
+   #include <opaque_fragment>`);
+ };
 }
