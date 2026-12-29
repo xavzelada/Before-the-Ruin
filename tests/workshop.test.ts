@@ -460,3 +460,20 @@ assert.equal(paid.coins,30);
 assert.equal(paidNetwork.installJunction('sorter',2,0,0,()=>false,new Set(['sorting'])),null);
 assert.equal(paid.coins,30);
 console.log('v0.16: junction routing, fairness, backpressure, replacement, filters, rotation and persistence OK');
+
+
+// v0.17: independent sources, capped buffers and no global credit.
+{
+  const e=new Economy(true),w=new Workshop(e),net=new Conveyors(e,w);
+  assert.equal(w.buy('extractor',0,0,0),false);
+  assert.equal(w.buy('extractor',-34,20,-Math.PI/2),true);
+  assert.equal(w.buy('extractor',-30,20,-Math.PI/2),true);
+  const [a,b]=w.installed;
+  assert.equal(w.accept(a,'stone',1),0);
+  w.tick(1);assert.equal(a.output,1);assert.equal(b.output,1);
+  w.tick(100);assert.equal(a.output,capacity(a));assert.equal(e.inventory.stone,0);
+  assert.equal(w.collect(a),capacity(a));w.tick(1);assert.ok(a.output>0);
+  assert.equal(b.output,capacity(b));
+  const clone=new Workshop(e);assert.deepEqual(clone.restore(JSON.parse(JSON.stringify(a))),a);
+  assert.equal(net.machineConnected(a,'input'),false);
+}

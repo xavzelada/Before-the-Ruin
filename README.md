@@ -1,6 +1,6 @@
 # Before the Ruin
 
-Prototipo v0.16.0: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
+Prototipo v0.17.0: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
 
 ## Desarrollo local
 
@@ -73,3 +73,8 @@ En **Construcción (Q) → Logística**, elige Unificador (3 entradas, 1 salida)
 Conecta los puertos con la herramienta de cinta continua, siguiendo los anclajes magnéticos. El unificador alterna las entradas; el divisor alterna las salidas conectadas con espacio; el clasificador permite seleccionar un material para cada lado al interactuar con E o Usar. Si ambos lados tienen el mismo filtro, alterna entre ellos. Los materiales sin filtro salen por delante, y un filtro bloqueado no desvía la carga a una salida incorrecta. La contrapresión se propaga hasta los productores cuando no existe una ruta elegible disponible. Los extremos de cinta abiertos conservan el comportamiento de almacenamiento previo.
 
 Los módulos son gratuitos en Sandbox. Fuera de este modo se desbloquean con Distribución mecánica y Clasificación de materiales (costes provisionales de 12/12/20 monedas). Se guardan filtros, carga, avance y turnos de reparto, manteniendo compatibilidad con partidas anteriores. El desmontaje recupera las cargas en tránsito.
+
+
+## Extractores automáticos (v0.17)
+
+Construcción → Producción → Extractor de cantera. Colócalo en la franja libre al sur de la cantera (z=20, x=-35…-24), orientando la salida dorada hacia terreno libre. Cada extractor produce piedra en su propio buffer de 20 unidades, a 90/min de base; precio provisional 150 monedas, gratis en Sandbox. Conecta la salida a una cinta o unificador. Interactúa para recoger y mejorar velocidad/capacidad; X permite desmontar y recuperar la piedra. No consume insumos ni acredita automáticamente el inventario. El extractor hidráulico legado se conserva para partidas anteriores. Pendiente validación interactiva.

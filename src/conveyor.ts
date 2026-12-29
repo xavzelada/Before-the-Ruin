@@ -1,7 +1,7 @@
 import {junctionCatalog,makeJunction,restoreJunction,inputs,outputs,routes,junctionPort,junctionDirection,insideJunction,isMaterial,type Junction,type JunctionKind,type Side} from './junction';
 import {advanceProgress,beltPoint,beltTangent,distance,validPath,validStoredPath,samples,BELT_WIDTH,type BeltPath,type Position} from './belt-path';
 import type {Material,Economy} from './economy';
-import {Workshop,port,beltAnchor,inputTile,outputTile,recipeFor,capacity,type InstalledMachine} from './workshop';
+import {Workshop,port,beltAnchor,inputTile,outputTile,recipeFor,capacity,hasInput,type InstalledMachine} from './workshop';
 export type Shape='straight'|'left'|'right';
 export interface Belt {x:number;z:number;rotation:number;shape:Shape;item:Material|null;progress:number;path?:BeltPath}
 export type Arrival={machine:InstalledMachine;material:Material;from:Position;fromBelt:boolean};
@@ -12,6 +12,7 @@ const close=(a:Position,b:Position,t=.12)=>Math.hypot(a.x-b.x,a.z-b.z)<t;
 /** The new connection is on the 3 m footprint boundary. Existing ±1.25 m
  * ports remain valid, including original non-path belts. */
 export function matchesMachine(b:Belt,m:InstalledMachine,side:'input'|'output'){
+  if(side==='input'&&!hasInput(m))return false;
   const endpoint=point(b,side==='input');
   if(close(endpoint,beltAnchor(m,side),.001)||close(endpoint,port(m,side),b.path ? .001 : .38))return true;
   if(side!=='input'||!close(endpoint,inputTile(m),.26))return false;
@@ -121,7 +122,7 @@ export class Conveyors {
       for(const side of outputs(j)){
         const p=junctionPort(j,side),d=junctionDirection(j,side);
         const b=this.belts.find(b=>close(point(b,false),p,.001)&&aligned(beltTangent(b,0),d));
-        const m=this.workshop.installed.find(m=>close(beltAnchor(m,'input'),p,.001)&&aligned(d,{x:Math.cos(m.rotation),z:-Math.sin(m.rotation)}));
+        const m=this.workshop.installed.find(m=>hasInput(m)&&close(beltAnchor(m,'input'),p,.001)&&aligned(d,{x:Math.cos(m.rotation),z:-Math.sin(m.rotation)}));
         const target:Target|undefined=b?{kind:'belt',belt:b}:this.junctionInput(p,d,j)??(m?{kind:'machine',machine:m}:undefined);
         if(target)map.set(side,target);
       }
@@ -140,7 +141,7 @@ export class Conveyors {
       if(b)this.sources.set(m,{kind:'belt',belt:b});
       else if(directJunction)this.sources.set(m,directJunction);
       else{
-        const direct=this.workshop.installed.find(n=>n!==m&&close(outputTile(m),inputTile(n),.001)&&recipeFor(n).input===recipeFor(m).output);
+        const direct=this.workshop.installed.find(n=>n!==m&&hasInput(n)&&close(outputTile(m),inputTile(n),.001)&&recipeFor(n).input===recipeFor(m).output);
         if(direct)this.sources.set(m,{kind:'machine',machine:direct});
       }
     }
@@ -169,7 +170,7 @@ export class Conveyors {
     while(stack.length){
       const t=stack.pop()!;
       if(t.kind==='machine'){
-        if(recipeFor(t.machine).input!==material)incompatible=true;
+        if(!hasInput(t.machine)||recipeFor(t.machine).input!==material)incompatible=true;
         else if(t.machine.input>=capacity(t.machine))full=true;
         else return 'open';
       }else if(t.kind==='belt'){
@@ -199,7 +200,7 @@ export class Conveyors {
     const occupied=new Set(this.belts.filter(b=>b.item));
     const occupiedJ=new Set(this.junctions.filter(j=>j.item));
     const offers=new Map<Junction,Offer[]>();
-    const available=(t:Target,material:Material)=>t.kind==='belt'?!t.belt.item&&!occupied.has(t.belt):t.kind==='junction'?!t.junction.item&&!occupiedJ.has(t.junction):recipeFor(t.machine).input===material&&t.machine.input<capacity(t.machine);
+    const available=(t:Target,material:Material)=>t.kind==='belt'?!t.belt.item&&!occupied.has(t.belt):t.kind==='junction'?!t.junction.item&&!occupiedJ.has(t.junction):hasInput(t.machine)&&recipeFor(t.machine).input===material&&t.machine.input<capacity(t.machine);
     const send=(t:Target,material:Material,from:Position,fromBelt:boolean,commit:()=>void,progress=0)=>{
       if(!available(t,material))return;
       if(t.kind==='junction'){
@@ -271,3 +272,4 @@ export class Conveyors {
     this.updateBackpressure();
   }
 }
+
