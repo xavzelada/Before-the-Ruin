@@ -99,3 +99,18 @@ button.selected,#constructionButton,#confirmBuild{background:var(--gold);color:v
 /* Touch controls: optical centering, no text overflow. */
 .touch-icon{display:none;width:26px;height:26px;flex:none;pointer-events:none}
 @media(pointer:coarse){#moveButtons button,#action,#buildControls button:not([hidden]),#smartControls button:not([hidden]){display:grid;place-items:center;padding:0!important;line-height:1;min-width:44px;min-height:44px}#moveButtons button .touch-icon,#action .touch-icon,#buildControls .touch-icon,#smartControls .touch-icon{display:block}#action .control-label,#buildControls .control-label,#smartControls .control-label{display:none}#buildControls button,#smartControls button{width:48px;height:48px}#app.menu-open #moveButtons{visibility:hidden}}
+
+/* Artisan inventory and warehouse panels */
+.storage-summary{display:grid;gap:8px;padding:14px;border:1px solid #bca77c45;border-radius:12px;background:#bca77c12;margin:12px 0}
+.storage-summary strong{font-size:1.65rem;font-variant-numeric:tabular-nums}
+.storage-summary small,.storage-row small{opacity:.82}
+.storage-summary progress,.tech progress{width:100%;height:8px;accent-color:#c4a66b}
+.storage-table{display:grid;gap:8px;margin:12px 0}
+.storage-row{display:grid;gap:6px;padding:10px 12px;border:1px solid #bca77c30;border-radius:9px}
+.storage-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.storage-actions button,.buildTabs button{min-height:44px}
+.buildTabs{display:flex;gap:6px;flex-wrap:wrap}
+.buildTabs button{flex:1 1 0;min-width:85px}
+.buildTabs button:disabled{opacity:1;background:#b69a5d;color:#20251c}
+.storage-actions button:disabled{opacity:.4}
+@media(max-width:600px){.storage-row{padding:8px}.storage-summary{padding:10px}.storage-actions button{font-size:.85rem}}
