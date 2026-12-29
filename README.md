@@ -78,3 +78,7 @@ Los módulos son gratuitos en Sandbox. Fuera de este modo se desbloquean con Dis
 ## Extractores automáticos (v0.17)
 
 Construcción → Producción → Extractor de cantera. Colócalo en la franja libre al sur de la cantera (z=20, x=-35…-24), orientando la salida dorada hacia terreno libre. Cada extractor produce piedra en su propio buffer de 20 unidades, a 90/min de base; precio provisional 150 monedas, gratis en Sandbox. Conecta la salida a una cinta o unificador. Interactúa para recoger y mejorar velocidad/capacidad; X permite desmontar y recuperar la piedra. No consume insumos ni acredita automáticamente el inventario. El extractor hidráulico legado se conserva para partidas anteriores. Pendiente validación interactiva.
+
+## Path tracing experimental (v0.24)
+
+Selecciona Path tracing (experimental) en Gráficos durante la partida. La escena se captura al activar el modo; la cámara se actualiza en vivo y la acumulación se reinicia al moverse. Los cambios de geometría, vegetación y máquinas no se reflejan hasta desactivar y volver a activar el modo. Resolución inicial 35 %, dos rebotes. Si falla la inicialización o el render se vuelve a rasterización. No se guarda como calidad predeterminada. Dependencias, compilación, consumo de memoria, rendimiento y compatibilidad Safari/iPhone pendientes de validación; no se garantiza aceleración RT por hardware.
