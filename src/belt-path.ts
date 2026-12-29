@@ -104,7 +104,7 @@ export function buildPath(anchors: readonly Anchor[]): Belt[] | null {
     const d=distance(a,b);
     if(d<EPS) return;
     const n=Math.ceil(d-EPS);
-    for(let i=0;i<n;i++)out.push(piece(at(a,b,i/n),at(a,b,(i+1)/n)));
+    for(let i=0;i<n;i++)out.push(piece(at(a,b,Math.min(1,i/d)),i===n-1?b:at(a,b,Math.min(1,(i+1)/d))));
   };
   // Subdivide with de Casteljau, preserving the tangent and the existing save schema.
   const bend=(a:Position,c:Position,b:Position)=>{
