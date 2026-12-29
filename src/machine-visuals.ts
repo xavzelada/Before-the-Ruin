@@ -236,7 +236,7 @@ function sample(g:T.Group,kind:Material,x:number,z:number){
 }
 
 const templates=new Map<MachineId,T.Group>();
-const builders:Record<MachineId,(g:T.Group)=>void>={cutter,polisher,saw,braider};
+const builders:Record<MachineId,(g:T.Group)=>void>={cutter,polisher,saw,braider,extractor:g=>{box(g,endwood,0,1.1,0,1.5,.55,1.25);box(g,honey,0,1.65,0,.85,.65,.85);box(g,wood,.65,1.05,0,.65,.25,.75);}};
 function template(machine:InstalledMachine){
   const known=templates.get(machine.id);if(known)return known;
   const g=new T.Group();g.name=machine.id;
@@ -368,3 +368,4 @@ export function createCargoModel(kind:Material):T.Group{
   }
   return model.clone(true);
 }
+

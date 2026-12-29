@@ -1,6 +1,6 @@
 {
   "name": "before-the-ruin",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,3 +19,4 @@
     "esbuild": "^0.28.2"
   }
 }
+

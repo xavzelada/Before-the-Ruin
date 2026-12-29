@@ -36,10 +36,11 @@ export function updateJunctionVisual(j:Junction,v:JunctionVisual){
 export function disposeJunctionVisual(v:JunctionVisual){
   v.group.remove(v.cargo);v.group.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});
 }
-export function createPortPreview(j?:Junction){
+export function createPortPreview(j?:Junction,outputOnly=false){
   const group=new T.Group();
   const ports:{side:Side;input:boolean}[]=j?[...inputs(j).map(side=>({side,input:true})),...outputs(j).map(side=>({side,input:false}))]:[{side:'back',input:true},{side:'front',input:false}];
   for(const {side,input} of ports){
+    if(outputOnly&&input)continue;
     const p=junctionPort({x:0,z:0,rotation:0},side),d=new T.Vector3(p.x*2,0,p.z*2),edge=j? .5:MACHINE_WIDTH/2;
     const color=input?0x79d7ff:0xffc46b,length=j? .45:.8;
     const from=d.clone().multiplyScalar(edge+(input?length:0));from.y=.55;
@@ -55,3 +56,4 @@ export function createPortPreview(j?:Junction){
 export function disposePortPreview(g:T.Group){
   g.traverse(o=>{if(o instanceof T.Sprite){o.material.map?.dispose();o.material.dispose();}else if(o instanceof T.ArrowHelper){o.dispose();}});
 }
+
