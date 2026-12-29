@@ -3,6 +3,9 @@ import {recipes} from './economy';
 export const materialNames:Record<Material,string>={stone:'Piedra',wood:'Madera',fiber:'Fibra',cut:'Piedra tallada',polished:'Piedra pulida',plank:'Tablones',rope:'Cuerda'};
 export type Shop='stone'|'wood'|'fiber'|'transport'|'mechanics';
 export const catalog=[
+ {id:'handcutter',shop:'stone',name:'Talladora artesanal individual',price:8,recipe:0},
+ {id:'batchcutter',shop:'stone',name:'Talladora artesanal cuádruple',price:100,recipe:0},
+ {id:'handpolisher',shop:'stone',name:'Pulidor artesanal',price:25,recipe:1},
  {id:'extractor',shop:'stone',name:'Extractor de cantera',price:150,recipe:0},
  {id:'cutter',shop:'stone',name:'Talladora de piedra',price:8,recipe:0},
  {id:'polisher',shop:'stone',name:'Pulidora de piedra',price:25,recipe:1},
@@ -14,8 +17,10 @@ export interface InstalledMachine {id:MachineId;x:number;z:number;rotation:numbe
 const capacities=[20,40,80,160,320];
 const speeds=[1,.8,.6,.4,.25];
 const costs=[50,150,400,1000];
-export const capacity=(m:InstalledMachine)=>capacities[m.storageLevel];
-export const recipeFor=(m:InstalledMachine)=>m.id==='extractor'?{input:'stone' as Material,output:'stone' as Material,amount:0,seconds:2/3,level:0}:recipes[catalog.find(c=>c.id===m.id)!.recipe];
+export const isArtisan=(m:Pick<InstalledMachine,'id'>)=>m.id==='handcutter'||m.id==='batchcutter'||m.id==='handpolisher';
+export const batchSize=(m:Pick<InstalledMachine,'id'>)=>m.id==='batchcutter'?4:1;
+export const capacity=(m:InstalledMachine)=>isArtisan(m)?batchSize(m)*2**m.storageLevel:capacities[m.storageLevel];
+export const recipeFor=(m:Pick<InstalledMachine,'id'>)=>isArtisan(m)?{input:(m.id==='handpolisher'?'cut':'stone') as Material,output:(m.id==='handpolisher'?'polished':'cut') as Material,amount:batchSize(m),seconds:m.id==='handpolisher'?24:m.id==='batchcutter'?15:6,level:0}:m.id==='extractor'?{input:'stone' as Material,output:'stone' as Material,amount:0,seconds:2/3,level:0}:recipes[catalog.find(c=>c.id===m.id)!.recipe];
 export const duration=(m:InstalledMachine)=>recipeFor(m).seconds*speeds[m.speedLevel];
 export const upgradeCost=(m:InstalledMachine,k:'storageLevel'|'speedLevel')=>costs[m[k]];
 export const GRID_METERS=1;
@@ -59,6 +64,6 @@ export class Workshop {
  collect(m:InstalledMachine){if(!this.installed.includes(m))return 0;const k=recipeFor(m).output;const n=this.extract(m,k,m.output);this.economy.inventory[k]+=n;return n;}
  start(m:InstalledMachine){return this.deposit(m)>0;}
  upgrade(m:InstalledMachine,k:'storageLevel'|'speedLevel'){if(!this.installed.includes(m))return false;const cost=upgradeCost(m,k);if(cost===undefined||(!this.economy.sandbox&&this.economy.coins<cost))return false;if(!this.economy.sandbox)this.economy.coins-=cost;m[k]++;return true;}
- tick(dt:number,blocked?:ReadonlySet<InstalledMachine>){if(!Number.isFinite(dt)||dt<=0)return false;let changed=false;for(const m of this.installed){if(blocked?.has(m))continue;const r=recipeFor(m);let time=dt;while(time>0){if(m.remaining===0){if((!this.economy.sandbox&&this.economy.level<r.level)||m.input<r.amount||m.output>=capacity(m))break;m.input-=r.amount;m.remaining=duration(m);changed=true;}if(m.output>=capacity(m))break;const step=Math.min(time,m.remaining);m.remaining-=step;time-=step;if(m.remaining===0){m.output++;changed=true;}}}return changed;}
+ tick(dt:number,blocked?:ReadonlySet<InstalledMachine>){if(!Number.isFinite(dt)||dt<=0)return false;let changed=false;for(const m of this.installed){if(blocked?.has(m))continue;const r=recipeFor(m);let time=dt;while(time>0){if(m.remaining===0){if((!this.economy.sandbox&&this.economy.level<r.level)||m.input<r.amount||m.output+batchSize(m)>capacity(m))break;m.input-=r.amount;m.remaining=duration(m);changed=true;}if(m.output>=capacity(m))break;const step=Math.min(time,m.remaining);m.remaining-=step;time-=step;if(m.remaining===0){m.output+=batchSize(m);changed=true;}}}return changed;}
 }
 
