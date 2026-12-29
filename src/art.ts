@@ -25,3 +25,42 @@ export function atmosphere(scene:T.Scene){
  for(let i=0;i<8;i++){const p=new T.Mesh(mistGeometry,mistMaterial);p.position.set(-45+(i%4)*30,1.6,-45+Math.floor(i/4)*90);p.rotation.y=i*.73;mist.add(p);}
  return {quality(q:string){group.visible=q!=='low';mist.visible=q==='high';material.opacity=q==='high'?.13:.07;},update(time:number){mist.position.x=Math.sin(time*.00015)*2;material.opacity=Math.max(.035,material.opacity);}};
 }
+
+/** Decorative forest outside the construction footprint; no resource IDs change. */
+export function jungle(scene:T.Scene){
+ let seed=1907;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const group=new T.Group();scene.add(group);
+ const bark=new T.MeshStandardMaterial({color:0x59432c,roughness:.94});
+ const leaf=new T.MeshStandardMaterial({color:0x416b32,roughness:.82,side:T.DoubleSide,emissive:0x253d12,emissiveIntensity:.18});
+ const rootGeo=new T.CylinderGeometry(.045,.22,1,6);
+ const trunkGeo=new T.CylinderGeometry(.16,.36,1,8);
+ const crownGeo=new T.IcosahedronGeometry(1,2);
+ const bladeGeo=new T.PlaneGeometry(1,1,1,5);
+ const p=bladeGeo.attributes.position;
+ for(let i=0;i<p.count;i++){const y=p.getY(i)+.5;p.setXYZ(i,p.getX(i)*Math.sin(Math.PI*y),y,Math.sin(y*Math.PI)*.22);}
+ bladeGeo.computeVertexNormals();
+ const trunks=new T.InstancedMesh(trunkGeo,bark,300);
+ const roots=new T.InstancedMesh(rootGeo,bark,1200);
+ const crowns=new T.InstancedMesh(crownGeo,leaf,1800);
+ const blades=new T.InstancedMesh(bladeGeo,leaf,4800);
+ const dummy=new T.Object3D();const color=new T.Color();
+ let nt=0,nr=0,nc=0,nb=0;
+ const put=(mesh:T.InstancedMesh,index:number,x:number,y:number,z:number,sx:number,sy:number,sz:number,rx=0,ry=0,rz=0)=>{dummy.position.set(x,y,z);dummy.scale.set(sx,sy,sz);dummy.rotation.set(rx,ry,rz);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);};
+ const clear=(x:number,z:number)=>Math.abs(x-30)>7&&(x<-44||x>40||z<-38||z>35);
+ for(let i=0;i<300;i++){
+  const x=(rand()-.5)*184,z=(rand()-.5)*184;if(!clear(x,z))continue;
+  const h=5+rand()*10,w=.7+rand()*.9,a=rand()*Math.PI*2;
+  put(trunks,nt++,x,h/2,z,w,h,w,0,a,.035);
+  for(let j=0;j<4;j++){const angle=a+j*Math.PI/2;put(roots,nr++,x+Math.cos(angle)*.55,.38,z+Math.sin(angle)*.55,.9,1.45,.9,0,-angle,1.05);}
+  for(let j=0;j<6;j++){const angle=a+j*2.4;put(crowns,nc,x+Math.cos(angle)*1.4,h+(rand()-.5)*2,z+Math.sin(angle)*1.4,1.6+rand()*1.5,.7+rand()*1.1,1.6+rand()*1.5,0,angle,0);crowns.setColorAt(nc++,color.setHSL(.23+rand()*.09,.35+rand()*.25,.28+rand()*.24));}
+ }
+ for(let i=0;i<800;i++){
+  const x=(rand()-.5)*180,z=(rand()-.5)*180;if(!clear(x,z))continue;
+  const size=.45+rand()*1.2;
+  for(let j=0;j<6;j++){put(blades,nb,x,.03,z,size*.45,size,1,.65+j%2*.25,j*Math.PI/3,0);blades.setColorAt(nb++,color.setHSL(.22+rand()*.1,.55,.32+rand()*.2));}
+ }
+ const full=[nt,nr,nc,nb];const meshes=[trunks,roots,crowns,blades];
+ meshes.forEach((m,i)=>{m.count=full[i];m.castShadow=i!==3;m.receiveShadow=true;m.instanceMatrix.needsUpdate=true;group.add(m);});
+ return {quality(q:string){const factor=q==='low'?.45:q==='medium'?.75:1;meshes.forEach((m,i)=>{m.count=Math.floor(full[i]*factor);m.castShadow=q!=='low'&&i!==3;});}};
+}
