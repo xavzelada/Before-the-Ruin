@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {Water} from 'three/addons/objects/Water.js';
 export function terrainMaterial(){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const c=canvas.getContext('2d')!;let seed=13;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};c.fillStyle='#b0a17b';c.fillRect(0,0,128,128);for(let i=0;i<2200;i++){c.fillStyle=rand()>.5?'rgba(83,78,49,.12)':'rgba(245,228,181,.15)';c.fillRect(rand()*128,rand()*128,1+rand()*4,1+rand()*3);}const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(45,45);const relief=texture.clone();relief.colorSpace=T.NoColorSpace;relief.needsUpdate=true;return new T.MeshStandardMaterial({map:texture,bumpMap:relief,bumpScale:.12,roughnessMap:relief,roughness:1});}
-export function decorate(scene:T.Scene){let seed=81;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const material=(color:number)=>new T.MeshStandardMaterial({color,roughness:1,flatShading:true});const greens=[0x52734c,0x668a51,0x78944f].map(material);for(const m of greens){m.side=T.DoubleSide;m.emissive.set(0x38551c);m.emissiveIntensity=.13;}const trunk=material(0x8c6948);const leaf=new T.IcosahedronGeometry(1,1);const stem=new T.CylinderGeometry(.09,.22,1,6);const dummy=new T.Object3D();const foliage=greens.map(m=>new T.InstancedMesh(leaf,m,600));const trunks=new T.InstancedMesh(stem,trunk,100);const counts=[0,0,0];let tc=0;for(let i=0;i<100;i++){const x=(rand()-.5)*170,z=(rand()-.5)*170;if(Math.abs(x)<35&&Math.abs(z)<38||Math.abs(x-30)<7)continue;const h=3+rand()*5;dummy.position.set(x,h/2,z);dummy.scale.set(1,h,1);dummy.rotation.set(0,0,.08);dummy.updateMatrix();trunks.setMatrixAt(tc++,dummy.matrix);for(let j=0;j<5;j++){const k=j%3;dummy.position.set(x+(rand()-.5)*2,h+(rand()-.5)*1.6,z+(rand()-.5)*2);dummy.scale.set(1.5+rand(),1+rand(),1.5+rand());dummy.rotation.set(0,rand()*6,0);dummy.updateMatrix();foliage[k].setMatrixAt(counts[k]++,dummy.matrix);}}trunks.count=tc;trunks.castShadow=true;scene.add(trunks);foliage.forEach((m,i)=>{m.count=counts[i];m.castShadow=true;scene.add(m);});const mountains=material(0x77878a);for(let i=0;i<12;i++){const a=i*Math.PI/6;const h=18+rand()*25;const m=new T.Mesh(new T.ConeGeometry(20+rand()*15,h,7),mountains);m.position.set(Math.cos(a)*115,h/2-3,Math.sin(a)*115);m.rotation.y=rand()*6;scene.add(m);}const n=128,normalData=new Uint8Array(n*n*4);
+export function decorate(scene:T.Scene){let seed=81;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const material=(color:number)=>new T.MeshStandardMaterial({color,roughness:1,flatShading:true});const greens=[0x52734c,0x668a51,0x78944f].map(material);greens.forEach(m=>{m.flatShading=false;});for(const m of greens){m.side=T.DoubleSide;m.emissive.set(0x38551c);m.emissiveIntensity=.13;}const trunk=material(0x8c6948);const leaf=new T.IcosahedronGeometry(1,3);const stem=new T.CylinderGeometry(.09,.22,1,6);const dummy=new T.Object3D();const foliage=greens.map(m=>new T.InstancedMesh(leaf,m,600));const trunks=new T.InstancedMesh(stem,trunk,100);const counts=[0,0,0];let tc=0;for(let i=0;i<100;i++){const x=(rand()-.5)*170,z=(rand()-.5)*170;if(Math.abs(x)<35&&Math.abs(z)<38||Math.abs(x-30)<7)continue;const h=3+rand()*5;dummy.position.set(x,h/2,z);dummy.scale.set(1,h,1);dummy.rotation.set(0,0,.08);dummy.updateMatrix();trunks.setMatrixAt(tc++,dummy.matrix);for(let j=0;j<5;j++){const k=j%3;dummy.position.set(x+(rand()-.5)*2,h+(rand()-.5)*1.6,z+(rand()-.5)*2);dummy.scale.set(1.5+rand(),1+rand(),1.5+rand());dummy.rotation.set(0,rand()*6,0);dummy.updateMatrix();foliage[k].setMatrixAt(counts[k]++,dummy.matrix);}}trunks.count=tc;trunks.castShadow=true;scene.add(trunks);foliage.forEach((m,i)=>{m.count=counts[i];m.castShadow=true;scene.add(m);});const mountains=material(0x77878a);for(let i=0;i<12;i++){const a=i*Math.PI/6;const h=18+rand()*25;const m=new T.Mesh(new T.ConeGeometry(20+rand()*15,h,7),mountains);m.position.set(Math.cos(a)*115,h/2-3,Math.sin(a)*115);m.rotation.y=rand()*6;scene.add(m);}const n=128,normalData=new Uint8Array(n*n*4);
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
   const u=x/n*Math.PI*2,v=y/n*Math.PI*2;
   const dx=.045*Math.cos(3*u+5*v)+.025*Math.cos(7*u-3*v);
@@ -76,8 +76,8 @@ export function jungle(scene:T.Scene){
  const bark=new T.MeshStandardMaterial({color:0x59432c,roughness:1,...surfaceMaps('wood')});
  const leaf=new T.MeshStandardMaterial({color:0x416b32,roughness:1,...surfaceMaps('leaf'),side:T.DoubleSide,emissive:0x253d12,emissiveIntensity:.18});
  const rootGeo=new T.CylinderGeometry(.045,.22,1,6);
- const trunkGeo=new T.CylinderGeometry(.16,.36,1,8);
- const crownGeo=new T.IcosahedronGeometry(1,2);
+ const trunkGeo=new T.CylinderGeometry(.16,.36,1,12);
+ const crownGeo=new T.IcosahedronGeometry(1,3);
  const bladeGeo=new T.PlaneGeometry(1,1,1,5);
  const p=bladeGeo.attributes.position;
  for(let i=0;i<p.count;i++){const y=p.getY(i)+.5;p.setXYZ(i,p.getX(i)*Math.sin(Math.PI*y),y,Math.sin(y*Math.PI)*.22);}
@@ -111,9 +111,9 @@ export function jungle(scene:T.Scene){
  for(let i=0;i<90;i++){
   const x=(rand()-.5)*180,z=(rand()-.5)*180;if(!clear(x,z))continue;
   const h=6+rand()*6,a=rand()*Math.PI*2;
-  put(palms,np++,x,h/2,z,.55,h,.55,0,a,.06);
-  for(let j=0;j<10;j++){put(fronds,nf,x,h,z,.75,3.2+rand()*1.2,1,1.15+j%2*.35,a+j*Math.PI/5,0);fronds.setColorAt(nf++,color.setHSL(.24+rand()*.05,.58,.38+rand()*.15));}
-  for(let j=0;j<4;j++){const angle=a+j*1.57,len=2+rand()*3;put(vines,nv++,x+Math.cos(angle)*.65,h-len/2,z+Math.sin(angle)*.65,1,len,1,0,angle,.08);}
+  put(palms,np++,x,h/2,z,.55,h,.55,0,0,0);
+  for(let j=0;j<10;j++){put(fronds,nf,x,h-.04,z,.55,3.2+rand()*1.2,1,1.45+j%2*.25,a+j*Math.PI/5,0);fronds.setColorAt(nf++,color.setHSL(.24+rand()*.05,.58,.38+rand()*.15));}
+  for(let j=0;j<4;j++){const angle=a+j*1.57,len=2+rand()*3;put(vines,nv++,x+Math.cos(angle)*.13,h-len/2,z+Math.sin(angle)*.13,1,len,1,0,angle,0);}
  }
  for(let i=0;i<225;i++){
   const x=(rand()-.5)*180,z=(rand()-.5)*180;if(!clear(x,z))continue;
