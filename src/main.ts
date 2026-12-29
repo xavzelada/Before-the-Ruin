@@ -1,0 +1,36 @@
+import * as T from 'three';
+import './style.css';
+const app=document.querySelector<HTMLDivElement>('#app')!;
+app.innerHTML='<div class="hud"><small>BEFORE THE RUIN</small><strong>First expedition</strong><div id="inventory">Stone 0 · Wood 0 · Fiber 0</div></div><div id="hint">Explore the quarry</div><div class="cross">+</div><div class="toolbar"><button data-tool="stone">1 · Hammer</button><button data-tool="wood">2 · Axe</button><button data-tool="fiber">3 · Hands</button></div><div id="stick"><i></i></div><button id="action">Gather</button><div id="intro"><h1>Before the Ruin</h1><p>Every monument begins with a stone.</p><button id="start">Begin expedition</button><small>WASD + mouse · Touch: left stick and drag to look</small></div>';
+const scene=new T.Scene();scene.background=new T.Color(0xb8d2ce);scene.fog=new T.FogExp2(0xb8d2ce,.012);
+const camera=new T.PerspectiveCamera(70,innerWidth/innerHeight,.1,300);camera.position.set(0,1.7,12);camera.rotation.order='YXZ';
+const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;app.prepend(renderer.domElement);
+scene.add(new T.HemisphereLight(0xfff3d8,0x647452,2));const sun=new T.DirectionalLight(0xffe3b3,2.5);sun.position.set(-30,50,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45});scene.add(sun);
+const mat=(color:number)=>new T.MeshStandardMaterial({color,roughness:.9});
+function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o;}
+mesh(new T.PlaneGeometry(200,200),mat(0x82916a),0,0,0).rotation.x=-Math.PI/2;
+mesh(new T.PlaneGeometry(9,200),new T.MeshStandardMaterial({color:0x448f9c,roughness:.3}),30,.03,0).rotation.x=-Math.PI/2;
+mesh(new T.PlaneGeometry(20,20),mat(0xb9a07a),0,.02,-22).rotation.x=-Math.PI/2;
+type Resource='stone'|'wood'|'fiber';const inventory:Record<Resource,number>={stone:0,wood:0,fiber:0};let tool:Resource='stone';
+const nodes:T.Mesh[]=[];let seed=42;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+function resource(kind:Resource,g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){const o=mesh(g,m,x,y,z);o.userData.kind=kind;o.userData.hp=3;nodes.push(o);return o;}
+const rock=mat(0x77766b), bark=mat(0x76543b), leaves=mat(0x486d42), grass=mat(0x8b9d49);
+for(let i=0;i<35;i++){const x=-8-random()*18,z=-4-random()*24;const o=resource('stone',new T.DodecahedronGeometry(.6+random()*.8),rock,x,.7,z);o.rotation.y=random()*6;}
+for(let i=0;i<65;i++){const x=(random()-.5)*100,z=(random()-.5)*100;if(Math.abs(x)<12||Math.abs(x-30)<7)continue;resource('wood',new T.CylinderGeometry(.2,.4,4,7),bark,x,2,z);mesh(new T.IcosahedronGeometry(2,1),leaves,x,4.5,z);}
+for(let i=0;i<45;i++){const x=(random()-.5)*35,z=(random()-.5)*30;resource('fiber',new T.ConeGeometry(.35,.8,5),grass,x,.4,z);}
+const keys=new Set<string>();let active=false,yaw=0,pitch=0;const touch=matchMedia('(pointer:coarse)').matches;let sx=0,sy=0;const ray=new T.Raycaster();const hint=document.querySelector('#hint')!;let last=0;
+function select(k:Resource){tool=k;document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach(b=>b.classList.toggle('selected',b.dataset.tool===k));}
+document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach(b=>b.onclick=()=>select(b.dataset.tool as Resource));select(tool);
+function target(){ray.setFromCamera(new T.Vector2(),camera);ray.far=5;return ray.intersectObjects(nodes,false)[0]?.object as T.Mesh|undefined;}
+function gather(){if(!active||performance.now()-last<350)return;last=performance.now();const o=target();if(!o||o.userData.kind!==tool)return;o.userData.hp--;inventory[tool]++;document.querySelector('#inventory')!.textContent='Stone '+inventory.stone+' · Wood '+inventory.wood+' · Fiber '+inventory.fiber;if(o.userData.hp<=0){nodes.splice(nodes.indexOf(o),1);scene.remove(o);o.geometry.dispose();}}
+document.querySelector<HTMLButtonElement>('#start')!.onclick=()=>{active=true;document.querySelector('#intro')!.classList.add('hidden');if(!touch)renderer.domElement.requestPointerLock();};
+document.addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Digit1')select('stone');if(e.code==='Digit2')select('wood');if(e.code==='Digit3')select('fiber');if(e.code==='KeyE')gather();});document.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();sx=sy=0;});
+function look(dx:number,dy:number){yaw-=dx*.003;pitch=T.MathUtils.clamp(pitch-dy*.003,-1.45,1.45);}
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY);});
+renderer.domElement.addEventListener('click',()=>{if(!active||touch)return;if(document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();else gather();});
+let lookId=-1,lx=0,ly=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&lookId<0){lookId=e.pointerId;lx=e.clientX;ly=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);}});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookId){look(e.clientX-lx,e.clientY-ly);lx=e.clientX;ly=e.clientY;}});for(const event of ['pointerup','pointercancel','lostpointercapture'])renderer.domElement.addEventListener(event,e=>{if((e as PointerEvent).pointerId===lookId)lookId=-1;});
+const stick=document.querySelector<HTMLElement>('#stick')!;let stickId=-1;function joystick(e:PointerEvent){const r=stick.getBoundingClientRect();sx=T.MathUtils.clamp((e.clientX-r.left-r.width/2)/40,-1,1);sy=T.MathUtils.clamp((e.clientY-r.top-r.height/2)/40,-1,1);stick.querySelector('i')!.style.transform='translate('+sx*28+'px,'+sy*28+'px)';}
+stick.onpointerdown=e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId);joystick(e);};stick.onpointermove=e=>{if(e.pointerId===stickId)joystick(e);};for(const event of ['pointerup','pointercancel','lostpointercapture'])stick.addEventListener(event,e=>{if((e as PointerEvent).pointerId===stickId){stickId=-1;sx=sy=0;stick.querySelector('i')!.style.transform='';}});
+document.querySelector<HTMLButtonElement>('#action')!.onclick=gather;
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+let prev=performance.now();renderer.setAnimationLoop(()=>{const now=performance.now(),dt=Math.min((now-prev)/1000,.05);prev=now;if(active){camera.rotation.set(pitch,yaw,0);const x=(Number(keys.has('KeyD'))-Number(keys.has('KeyA')))+sx,z=(Number(keys.has('KeyS'))-Number(keys.has('KeyW')))+sy;const v=new T.Vector3(x,0,z);if(v.length()>1)v.normalize();v.applyAxisAngle(new T.Vector3(0,1,0),yaw);camera.position.addScaledVector(v,dt*5);camera.position.x=T.MathUtils.clamp(camera.position.x,-95,95);camera.position.z=T.MathUtils.clamp(camera.position.z,-95,95);camera.updateMatrixWorld();const o=target();hint.textContent=o?(o.userData.kind===tool?'Gather '+tool:'Select '+o.userData.kind+' tool'):'Explore the quarry';}renderer.render(scene,camera);});
