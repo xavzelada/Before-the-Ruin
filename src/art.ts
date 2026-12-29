@@ -104,7 +104,12 @@ export function jungle(scene:T.Scene){
   for(let j=0;j<6;j++){put(blades,nb,x+Math.cos(j*2.4)*.055,.015,z+Math.sin(j*2.4)*.055,size*.12,size,.35,.18+j%3*.12,j*2.4,0);blades.setColorAt(nb++,color.setHSL(.22+rand()*.1,.55,.32+rand()*.2));}
  }
  const palms=new T.InstancedMesh(trunkGeo,bark,90);
- const fronds=new T.InstancedMesh(bladeGeo,leaf,900);
+ const palmPositions:number[]=[],palmUV:number[]=[];
+ const spine=(t:number)=>new T.Vector3(0,.34*Math.sin(Math.PI*t)-.32*t*t,t);
+ const triangle=(a:T.Vector3,b:T.Vector3,c:T.Vector3)=>{for(const p of [a,b,c]){palmPositions.push(p.x,p.y,p.z);palmUV.push(.5+p.x,p.z);}};
+ for(let j=0;j<24;j++){const t=.07+j*.036;const root=spine(t);for(const side of [-1,1]){const w=.25*Math.sin(Math.PI*t)*side;const tip=root.clone().add(new T.Vector3(w,-Math.abs(w)*.65,.14));const a=root.clone().add(new T.Vector3(0,0,.035));const mid=root.clone().lerp(tip,.55).add(new T.Vector3(0,.025,0));triangle(root,mid,a);triangle(a,mid,tip);}}
+ const palmGeo=new T.BufferGeometry();palmGeo.setAttribute('position',new T.Float32BufferAttribute(palmPositions,3));palmGeo.setAttribute('uv',new T.Float32BufferAttribute(palmUV,2));palmGeo.computeVertexNormals();
+ const fronds=new T.InstancedMesh(palmGeo,leaf,900);
  const ferns=new T.InstancedMesh(bladeGeo,leaf,1800);
  const vines=new T.InstancedMesh(new T.CylinderGeometry(.035,.045,1,5),leaf,360);
  let np=0,nf=0,ng=0,nv=0;
@@ -112,7 +117,7 @@ export function jungle(scene:T.Scene){
   const x=(rand()-.5)*180,z=(rand()-.5)*180;if(!clear(x,z))continue;
   const h=6+rand()*6,a=rand()*Math.PI*2;
   put(palms,np++,x,h/2,z,.55,h,.55,0,0,0);
-  for(let j=0;j<10;j++){put(fronds,nf,x,h-.04,z,.55,3.2+rand()*1.2,1,1.45+j%2*.25,a+j*Math.PI/5,0);fronds.setColorAt(nf++,color.setHSL(.24+rand()*.05,.58,.38+rand()*.15));}
+  for(let j=0;j<10;j++){put(fronds,nf,x,h-.04,z,3.1,3.2,3.2+rand()*1.2,0,a+j*Math.PI/5,0);fronds.setColorAt(nf++,color.setHSL(.24+rand()*.05,.58,.38+rand()*.15));}
   for(let j=0;j<4;j++){const angle=a+j*1.57,len=2+rand()*3;put(vines,nv++,x+Math.cos(angle)*.13,h-len/2,z+Math.sin(angle)*.13,1,len,1,0,angle,0);}
  }
  for(let i=0;i<225;i++){
