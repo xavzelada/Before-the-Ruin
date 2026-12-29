@@ -60,7 +60,35 @@ export function jungle(scene:T.Scene){
   const size=.45+rand()*1.2;
   for(let j=0;j<6;j++){put(blades,nb,x,.03,z,size*.45,size,1,.65+j%2*.25,j*Math.PI/3,0);blades.setColorAt(nb++,color.setHSL(.22+rand()*.1,.55,.32+rand()*.2));}
  }
- const full=[nt,nr,nc,nb];const meshes=[trunks,roots,crowns,blades];
- meshes.forEach((m,i)=>{m.count=full[i];m.castShadow=i!==3;m.receiveShadow=true;m.instanceMatrix.needsUpdate=true;group.add(m);});
- return {quality(q:string){const factor=q==='low'?.45:q==='medium'?.75:1;meshes.forEach((m,i)=>{m.count=Math.floor(full[i]*factor);m.castShadow=q!=='low'&&i!==3;});}};
+ const palms=new T.InstancedMesh(trunkGeo,bark,90);
+ const fronds=new T.InstancedMesh(bladeGeo,leaf,900);
+ const ferns=new T.InstancedMesh(bladeGeo,leaf,1800);
+ const vines=new T.InstancedMesh(new T.CylinderGeometry(.035,.045,1,5),leaf,360);
+ let np=0,nf=0,ng=0,nv=0;
+ for(let i=0;i<90;i++){
+  const x=(rand()-.5)*180,z=(rand()-.5)*180;if(!clear(x,z))continue;
+  const h=6+rand()*6,a=rand()*Math.PI*2;
+  put(palms,np++,x,h/2,z,.55,h,.55,0,a,.06);
+  for(let j=0;j<10;j++){put(fronds,nf,x,h,z,.75,3.2+rand()*1.2,1,1.15+j%2*.35,a+j*Math.PI/5,0);fronds.setColorAt(nf++,color.setHSL(.24+rand()*.05,.58,.38+rand()*.15));}
+  for(let j=0;j<4;j++){const angle=a+j*1.57,len=2+rand()*3;put(vines,nv++,x+Math.cos(angle)*.65,h-len/2,z+Math.sin(angle)*.65,1,len,1,0,angle,.08);}
+ }
+ for(let i=0;i<225;i++){
+  const x=(rand()-.5)*180,z=(rand()-.5)*180;if(!clear(x,z))continue;
+  const size=.7+rand()*.9;
+  for(let j=0;j<8;j++){put(ferns,ng,x,.04,z,size*.34,size,1,.85+j%2*.25,j*Math.PI/4,0);ferns.setColorAt(ng++,color.setHSL(.26,.6,.32+rand()*.17));}
+ }
+ const wind={value:0};
+ leaf.onBeforeCompile=shader=>{
+  shader.uniforms.jungleTime=wind;
+  shader.vertexShader='uniform float jungleTime;\n'+shader.vertexShader;
+  shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  #ifdef USE_INSTANCING
+   float phase=instanceMatrix[3].x*.19+instanceMatrix[3].z*.13;
+   transformed.x+=sin(jungleTime*1.3+phase+position.y)*.045*max(0.0,position.y);
+   transformed.z+=cos(jungleTime*.9+phase)*.025*max(0.0,position.y);
+  #endif`);
+ };
+ const full=[nt,nr,nc,nb,np,nf,ng,nv];const meshes=[trunks,roots,crowns,blades,palms,fronds,ferns,vines];
+ meshes.forEach((m,i)=>{m.count=full[i];m.castShadow=i===0||i===1||i===2||i===4;m.receiveShadow=true;m.instanceMatrix.needsUpdate=true;group.add(m);});
+ return {quality(q:string){const factor=q==='low'?.45:q==='medium'?.75:1;meshes.forEach((m,i)=>{m.count=Math.floor(full[i]*factor);m.castShadow=q!=='low'&&(i===0||i===1||i===2||i===4);});},update(time:number){wind.value=time*.001;}};
 }
