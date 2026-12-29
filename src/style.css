@@ -90,3 +90,8 @@ button.selected,#constructionButton,#confirmBuild{background:var(--gold);color:v
 #inventory .hud-icon{width:19px;height:19px;color:var(--gold)}
 #objective{top:calc(max(8px,env(safe-area-inset-top)) + 158px);left:max(8px,env(safe-area-inset-left));max-width:min(240px,60vw)}
 @media(pointer:coarse) and (orientation:landscape){#inventory .resource{min-height:19px}#inventory{gap:2px}#objective{top:calc(max(8px,env(safe-area-inset-top)) + 123px)}}
+
+#compass{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(360px,42vw);height:44px;overflow:hidden;pointer-events:none;color:#fff;text-shadow:0 1px 4px #000,0 0 3px #000;font-size:12px;z-index:5}
+#compass span{position:absolute;transform:translateX(-50%);white-space:nowrap}.compass-mark{top:0;font-weight:700}.compass-poi{top:23px;color:#f6d28c;font-size:10px}.compass-center{position:absolute;left:50%;top:15px;width:1px;height:6px;background:white}
+#hint{top:auto;bottom:110px;max-width:65vw;white-space:normal;text-align:center;font-size:12px}#hint[hidden]{display:none}
+@media(max-width:700px){#compass{top:calc(max(8px,env(safe-area-inset-top)) + 38px);width:44vw}#hint{bottom:115px}}
