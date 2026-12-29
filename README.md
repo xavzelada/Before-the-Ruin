@@ -1,6 +1,6 @@
 # Before the Ruin
 
-Prototipo v0.15.5: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
+Prototipo v0.16.0: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
 
 ## Desarrollo local
 
@@ -65,3 +65,11 @@ Vercel: preset Vite, comando `npm run build`, salida `dist`. Solo se despliega l
 La energía mecánica y el transporte tienen ubicaciones y ruta predefinidas; no existe una red conectable real. La colisión general, la recuperación sostenible de todos los recursos, la validación de guardados, el balance y la experiencia táctil necesitan trabajo adicional. La meta de aproximadamente 25 000 bloques y cuatro horas no está validada.
 
 En la revisión técnica, las pruebas unitarias existentes y la compilación fueron correctas; falta verificar una sesión completa y las interacciones en navegador. Consulta el diagnóstico enlazado arriba.
+
+## Distribución de materiales (v0.16)
+
+En **Construcción (Q) → Logística**, elige Unificador (3 entradas, 1 salida), Divisor (1 entrada, 3 salidas) o Clasificador (1 entrada, 3 salidas). Cada módulo ocupa 1 × 1 m y se puede colocar en terreno libre o reemplazando una cinta recta de un metro orientada en la misma dirección, sin perder su carga. Gira con R o el botón táctil: las flechas azules de entrada y doradas de salida aparecen durante la colocación de módulos y máquinas, y desaparecen al confirmar o cancelar.
+
+Conecta los puertos con la herramienta de cinta continua, siguiendo los anclajes magnéticos. El unificador alterna las entradas; el divisor alterna las salidas conectadas con espacio; el clasificador permite seleccionar un material para cada lado al interactuar con E o Usar. Si ambos lados tienen el mismo filtro, alterna entre ellos. Los materiales sin filtro salen por delante, y un filtro bloqueado no desvía la carga a una salida incorrecta. La contrapresión se propaga hasta los productores cuando no existe una ruta elegible disponible. Los extremos de cinta abiertos conservan el comportamiento de almacenamiento previo.
+
+Los módulos son gratuitos en Sandbox. Fuera de este modo se desbloquean con Distribución mecánica y Clasificación de materiales (costes provisionales de 12/12/20 monedas). Se guardan filtros, carga, avance y turnos de reparto, manteniendo compatibilidad con partidas anteriores. El desmontaje recupera las cargas en tránsito.
