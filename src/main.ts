@@ -351,7 +351,7 @@ graphicsHUD.innerHTML='<span>v0.20.13</span><label for="liveQuality">Gráficos</
 app.append(graphicsHUD);
 const compass=document.createElement('div');compass.id='compass';compass.setAttribute('aria-label','Brújula');app.append(compass);
 const compassMarks=['N','NE','E','SE','S','SO','O','NO'];
-function updateCompass(){const heading=(((-yaw*180/Math.PI)%360)+360)%360;const delta=(a:number)=>((a-heading+540)%360)-180;const marks=compassMarks.map((name,i)=>({name,offset:delta(i*45),poi:false}));for(const [name,x,z] of [['Cantera',-29,20],['Monumento',0,-22]] as [string,number,number][]){marks.push({name,offset:delta(Math.atan2(x-camera.position.x,-(z-camera.position.z))*180/Math.PI),poi:true});}compass.innerHTML='<i class="compass-center"></i>'+marks.filter(m=>Math.abs(m.offset)<=65).map(m=>'<span class="'+(m.poi?'compass-poi':'compass-mark')+'" style="left:'+(50+m.offset/1.3)+'%">'+m.name+'</span>').join('');}
+function updateCompass(){const heading=(((-yaw*180/Math.PI)%360)+360)%360;const delta=(a:number)=>((a-heading+540)%360)-180;const marks=compassMarks.map((name,i)=>({name,offset:delta(i*45),poi:false}));for(const [name,x,z] of [['Cantera',-29,20],['Monumento',0,-22],...stations.filter(s=>s.kind==='deposit').map(s=>['Almacén',s.x,s.z])] as [string,number,number][]){marks.push({name,offset:delta(Math.atan2(x-camera.position.x,-(z-camera.position.z))*180/Math.PI),poi:true});}compass.innerHTML='<i class="compass-center"></i>'+marks.filter(m=>Math.abs(m.offset)<=65).map(m=>'<span class="'+(m.poi?'compass-poi':'compass-mark')+'" style="left:'+(50+m.offset/1.3)+'%">'+m.name+'</span>').join('');}
 
 const liveQuality=graphicsHUD.querySelector<HTMLSelectElement>('#liveQuality')!;
 liveQuality.value=introQuality.value;
