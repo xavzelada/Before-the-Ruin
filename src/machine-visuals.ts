@@ -236,7 +236,7 @@ function sample(g:T.Group,kind:Material,x:number,z:number){
 }
 
 const templates=new Map<MachineId,T.Group>();
-const builders:Record<MachineId,(g:T.Group)=>void>={cutter,polisher,saw,braider,extractor:g=>{box(g,endwood,0,1.1,0,1.5,.55,1.25);box(g,honey,0,1.65,0,.85,.65,.85);box(g,wood,.65,1.05,0,.65,.25,.75);}};
+const builders:Record<MachineId,(g:T.Group)=>void>={handcutter:g=>{box(g,stone,0,.88,0,.55,.22,.55);const ram=group(g,'ram',0,1.2,0);box(ram,honey,0,.12,0,.09,.45,.09);box(ram,stone,0,.35,0,.32,.14,.18);},batchcutter:g=>{for(const x of [-.42,.42])for(const z of [-.36,.36])box(g,stone,x,.88,z,.36,.22,.34);const ram=group(g,'ram',0,1.25,0);box(ram,wood,0,0,0,1.25,.12,.85);for(const x of [-.42,.42])for(const z of [-.36,.36])box(ram,stone,x,-.16,z,.24,.2,.24);},handpolisher:g=>{box(g,stone,0,.88,0,.8,.2,.7);const plate=group(g,'plate',0,1.04,0);box(plate,polished,0,0,0,.36,.16,.36);box(plate,wood,0,.15,0,.45,.1,.12);},cutter,polisher,saw,braider,extractor:g=>{box(g,endwood,0,1.1,0,1.5,.55,1.25);box(g,honey,0,1.65,0,.85,.65,.85);box(g,wood,.65,1.05,0,.65,.25,.75);}};
 function template(machine:InstalledMachine){
   const known=templates.get(machine.id);if(known)return known;
   const g=new T.Group();g.name=machine.id;
