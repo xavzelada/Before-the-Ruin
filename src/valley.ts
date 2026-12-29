@@ -3,7 +3,7 @@ import {directionalChunks} from './worldStreaming';
 export const riverCenter=(z:number)=>-50+2.2*Math.sin(z*.055)+1.1*Math.sin(z*.12);
 export const riverBank=(z:number)=>Math.round(riverCenter(z)+3);
 export const inRiver=(x:number,z:number,padding=0)=>Math.abs(x-riverCenter(z))<4.5+padding;
-function height(x:number,z:number){
+export function ridgeHeight(x:number,z:number){
  const edge=Math.max(Math.abs(x),Math.abs(z));
  const envelope=T.MathUtils.smoothstep(edge,100,135)*(1-T.MathUtils.smoothstep(edge,180,235));
  const ridge=24+12*Math.sin(x*.042+Math.sin(z*.035))+8*Math.cos(z*.067-x*.031)+3*Math.sin(x*.18+z*.12);
@@ -16,7 +16,7 @@ export function valleyRidges(scene:T.Scene){
  if(Math.max(Math.abs(x),Math.abs(z))<76)return {object:group,dispose(){}};
  const g=new T.PlaneGeometry(48,48,24,24);g.rotateX(-Math.PI/2);
  const p=g.attributes.position,colors=new Float32Array(p.count*3),green=new T.Color(0x526749),rock=new T.Color(0x838579),c=new T.Color();
- for(let i=0;i<p.count;i++){const h=height(x+p.getX(i),z+p.getZ(i));p.setY(i,h-.15);c.copy(green).lerp(rock,T.MathUtils.smoothstep(h,16,39));colors.set([c.r,c.g,c.b],i*3);}
+ for(let i=0;i<p.count;i++){const h=ridgeHeight(x+p.getX(i),z+p.getZ(i));p.setY(i,h-.15);c.copy(green).lerp(rock,T.MathUtils.smoothstep(h,16,39));colors.set([c.r,c.g,c.b],i*3);}
  g.setAttribute('color',new T.BufferAttribute(colors,3));g.computeVertexNormals();
  const m=new T.Mesh(g,material);m.position.set(x,0,z);group.add(m);return {object:group,dispose(){g.dispose();}};
  },100);
