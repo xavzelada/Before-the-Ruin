@@ -1,4 +1,4 @@
-import {beltPoint,validPath,validStoredPath,type BeltPath,type Position} from './belt-path';
+import {advanceProgress,beltPoint,validPath,validStoredPath,type BeltPath,type Position} from './belt-path';
 import type {Material,Economy} from './economy';
 import {Workshop,port,recipeFor} from './workshop';
 export type Shape='straight'|'left'|'right';
@@ -18,7 +18,7 @@ export class Conveyors {
  }
  tick(dt:number){if(!Number.isFinite(dt)||dt<=0)return false;let changed=false;
  const occupied=new Set(this.belts.filter(b=>b.item));
- for(const b of occupied)b.progress=Math.min(1,b.progress+dt);
+ for(const b of occupied)b.progress=advanceProgress(b,dt);
  for(const b of occupied){if(b.progress<1||!b.item)continue;const end=point(b,true);const next=this.belts.find(n=>n!==b&&close(point(n,false),end,(b.path||n.path) ? .001 : .12));if(next){if(next.item||occupied.has(next))continue;next.item=b.item;next.progress=0;}else{const m=this.workshop.installed.find(m=>close(port(m,'input'),end,b.path?.start ? .001 : .38));if(!m||!this.workshop.accept(m,b.item,1))continue;}b.item=null;b.progress=0;changed=true;}
  for(const b of this.belts){if(b.item||occupied.has(b))continue;const m=this.workshop.installed.find(m=>close(port(m,'output'),point(b,false),b.path?.start ? .001 : .38));if(!m)continue;const material=recipeFor(m).output;if(this.workshop.extract(m,material,1)){b.item=material;b.progress=0;changed=true;}}
  return changed;}
