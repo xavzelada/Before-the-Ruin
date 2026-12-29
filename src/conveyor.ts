@@ -1,5 +1,6 @@
 import {junctionCatalog,makeJunction,restoreJunction,inputs,outputs,routes,junctionPort,junctionDirection,insideJunction,isMaterial,type Junction,type JunctionKind,type Side} from './junction';
 import {advanceProgress,beltPoint,beltTangent,distance,validPath,validStoredPath,samples,BELT_WIDTH,type BeltPath,type Position} from './belt-path';
+import type {Warehouse} from './storage';
 import type {Material,Economy} from './economy';
 import {Workshop,port,beltAnchor,inputTile,outputTile,recipeFor,capacity,hasInput,type InstalledMachine} from './workshop';
 export type Shape='straight'|'left'|'right';
@@ -42,7 +43,9 @@ export function outputLanding(m:InstalledMachine,b?:Belt):Position{
   return b?beltPoint(b,landingProgress(m,b)):outputTile(m);
 }
 
-type Target={kind:'belt';belt:Belt}|{kind:'junction';junction:Junction;side:Side}|{kind:'machine';machine:InstalledMachine};
+export type WarehousePort={x:number;z:number;rotation:number;warehouse:Warehouse};
+export const warehousePort=(w:WarehousePort,output:boolean)=>({x:w.x+(output?1.5:-1.5)*Math.cos(w.rotation),z:w.z-(output?1.5:-1.5)*Math.sin(w.rotation)});
+type Target={kind:'warehouse';storage:WarehousePort}|{kind:'belt';belt:Belt}|{kind:'junction';junction:Junction;side:Side}|{kind:'machine';machine:InstalledMachine};
 type Status='open'|'Receptor lleno'|'Material incompatible'|'Ruta bloqueada';
 type Offer={side:Side;material:Material;commit:()=>void};
 const aligned=(a:Position,b:Position)=>a.x*b.x+a.z*b.z>.999;
@@ -52,6 +55,9 @@ export function matchesJunction(b:Belt,j:Junction,side:Side){
 }
 export class Conveyors {
   belts:Belt[]=[];
+  warehouses:WarehousePort[]=[];
+  private warehouseSignature='';
+  private warehouseSources=new Map<WarehousePort,Target>();
   junctions:Junction[]=[];
   readonly blocked=new Set<InstalledMachine>();
   readonly blockedReason=new Map<InstalledMachine,Exclude<Status,'open'>>();
@@ -108,13 +114,15 @@ export class Conveyors {
       if(close(p,junctionPort(j,side),.001)&&aligned(d,junctionDirection(j,side)))return {kind:'junction',junction:j,side};
   }
   private ensureTopology(){
-    if(this.belts.length===this.knownBelts.length&&this.workshop.installed.length===this.knownMachines.length&&this.junctions.length===this.knownJunctions.length&&this.belts.every((b,i)=>b===this.knownBelts[i])&&this.workshop.installed.every((m,i)=>m===this.knownMachines[i])&&this.junctions.every((j,i)=>j===this.knownJunctions[i]))return;
-    this.knownBelts=[...this.belts];this.knownMachines=[...this.workshop.installed];this.knownJunctions=[...this.junctions];
+    const signature=JSON.stringify(this.warehouses.map(w=>[w.x,w.z,w.rotation]));
+    if(signature===this.warehouseSignature&&this.belts.length===this.knownBelts.length&&this.workshop.installed.length===this.knownMachines.length&&this.junctions.length===this.knownJunctions.length&&this.belts.every((b,i)=>b===this.knownBelts[i])&&this.workshop.installed.every((m,i)=>m===this.knownMachines[i])&&this.junctions.every((j,i)=>j===this.knownJunctions[i]))return;
+    this.warehouseSignature=signature;this.warehouseSources.clear();this.knownBelts=[...this.belts];this.knownMachines=[...this.workshop.installed];this.knownJunctions=[...this.junctions];
     this.beltTargets.clear();this.junctionTargets.clear();this.sources.clear();
     for(const b of this.belts){
       const next=this.belts.find(n=>n!==b&&close(point(n,false),point(b,true),(b.path||n.path) ? .001 : .12));
       const dest=this.workshop.installed.find(m=>matchesMachine(b,m,'input'));
-      const target:Target|undefined=next?{kind:'belt',belt:next}:this.junctionInput(point(b,true),beltTangent(b,1))??(dest?{kind:'machine',machine:dest}:undefined);
+      const storage=this.warehouses.find(w=>close(point(b,true),warehousePort(w,false),.12)&&aligned(beltTangent(b,1),{x:Math.cos(w.rotation),z:-Math.sin(w.rotation)}));
+      const target:Target|undefined=next?{kind:'belt',belt:next}:this.junctionInput(point(b,true),beltTangent(b,1))??(dest?{kind:'machine',machine:dest}:storage?{kind:'warehouse',storage}:undefined);
       if(target)this.beltTargets.set(b,target);
     }
     for(const j of this.junctions){
@@ -127,6 +135,7 @@ export class Conveyors {
         if(target)map.set(side,target);
       }
     }
+    for(const w of this.warehouses){const b=this.belts.find(b=>close(point(b,false),warehousePort(w,true),.12)&&aligned(beltTangent(b,0),{x:Math.cos(w.rotation),z:-Math.sin(w.rotation)}));if(b)this.warehouseSources.set(w,{kind:'belt',belt:b});}
     for(const m of this.workshop.installed){
       let b=this.belts.find(b=>matchesMachine(b,m,'output'));
       const directJunction=this.junctionInput(beltAnchor(m,'output'),{x:Math.cos(m.rotation),z:-Math.sin(m.rotation)});
@@ -152,7 +161,7 @@ export class Conveyors {
     this.ensureTopology();
     if(outputs(j).includes(side))return !!this.junctionTargets.get(j)?.has(side);
     const match=(t:Target)=>t.kind==='junction'&&t.junction===j&&t.side===side;
-    return [...this.beltTargets.values(),...this.sources.values(),...[...this.junctionTargets.values()].flatMap(m=>[...m.values()])].some(match);
+    return [...this.beltTargets.values(),...this.sources.values(),...this.warehouseSources.values(),...[...this.junctionTargets.values()].flatMap(m=>[...m.values()])].some(match);
   }
   beltConnected(b:Belt,output:boolean){
     this.ensureTopology();
@@ -169,7 +178,8 @@ export class Conveyors {
     const stack=[target],seen=new Set<Belt|Junction>();let full=false,incompatible=false;
     while(stack.length){
       const t=stack.pop()!;
-      if(t.kind==='machine'){
+      if(t.kind==='warehouse'){if(t.storage.warehouse.used<t.storage.warehouse.capacity)return 'open';full=true;}
+      else if(t.kind==='machine'){
         if(!hasInput(t.machine)||recipeFor(t.machine).input!==material)incompatible=true;
         else if(t.machine.input>=capacity(t.machine))full=true;
         else return 'open';
@@ -200,13 +210,14 @@ export class Conveyors {
     const occupied=new Set(this.belts.filter(b=>b.item));
     const occupiedJ=new Set(this.junctions.filter(j=>j.item));
     const offers=new Map<Junction,Offer[]>();
-    const available=(t:Target,material:Material)=>t.kind==='belt'?!t.belt.item&&!occupied.has(t.belt):t.kind==='junction'?!t.junction.item&&!occupiedJ.has(t.junction):hasInput(t.machine)&&recipeFor(t.machine).input===material&&t.machine.input<capacity(t.machine);
+    const available=(t:Target,material:Material)=>t.kind==='warehouse'?t.storage.warehouse.used<t.storage.warehouse.capacity:t.kind==='belt'?!t.belt.item&&!occupied.has(t.belt):t.kind==='junction'?!t.junction.item&&!occupiedJ.has(t.junction):hasInput(t.machine)&&recipeFor(t.machine).input===material&&t.machine.input<capacity(t.machine);
     const send=(t:Target,material:Material,from:Position,fromBelt:boolean,commit:()=>void,progress=0)=>{
       if(!available(t,material))return;
       if(t.kind==='junction'){
         const list=offers.get(t.junction)??[];list.push({side:t.side,material,commit});offers.set(t.junction,list);return;
       }
       if(t.kind==='belt'){t.belt.item=material;t.belt.progress=progress;}
+      else if(t.kind==='warehouse'){if(!t.storage.warehouse.deposit(material,1))return;}
       else{
         if(!this.workshop.accept(t.machine,material,1))return;
         this.arrivals.push({machine:t.machine,material,from,fromBelt});
@@ -246,6 +257,7 @@ export class Conveyors {
       const t=this.sources.get(m),material=recipeFor(m).output;
       if(t)send(t,material,outputTile(m),false,()=>{this.workshop.extract(m,material,1);},t.kind==='belt'?landingProgress(m,t.belt):0);
     }
+    for(const [w,t] of this.warehouseSources){const material=w.warehouse.output;if(material&&w.warehouse.stock[material]>0&&this.status(t,material)==='open')send(t,material,warehousePort(w,true),false,()=>{w.warehouse.withdraw(material,1,1);});}
     // Each free junction admits at most one item. Round-robin inputs are based
     // on local port order, never insertion order of the belts in the save.
     for(const [j,list] of offers){
