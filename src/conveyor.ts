@@ -1,5 +1,5 @@
 import {junctionCatalog,makeJunction,restoreJunction,inputs,outputs,routes,junctionPort,junctionDirection,insideJunction,isMaterial,type Junction,type JunctionKind,type Side} from './junction';
-import {advanceProgress,beltPoint,beltTangent,distance,validPath,validStoredPath,samples,BELT_WIDTH,type BeltPath,type Position} from './belt-path';
+import {advanceProgress,beltPoint,beltTangent,distance,validPath,validStoredPath,validBeltElevation,samples,BELT_WIDTH,type BeltPath,type Position} from './belt-path';
 import type {Warehouse} from './storage';
 import type {Material,Economy} from './economy';
 import {Workshop,port,beltAnchor,inputTile,outputTile,recipeFor,capacity,hasInput,type InstalledMachine} from './workshop';
@@ -76,7 +76,7 @@ export class Conveyors {
     this.belts.push({x,z,rotation,shape,item:null,progress:0,startHeight,endHeight});return true;
   }
   installPath(path:readonly Belt[],free:(p:Position)=>boolean){
-    if(path.some(b=>!validStoredPath(b.path)||b.item!==null||b.progress!==0)||!validPath(path,this.belts,p=>free(p)&&!this.junctions.some(j=>insideJunction(j,p)))||(!this.economy.sandbox&&this.economy.coins<path.length*beltPrice))return false;
+    if(path.some(b=>!validStoredPath(b.path)||!validBeltElevation(b)||b.item!==null||b.progress!==0)||!validPath(path,this.belts,p=>free(p)&&!this.junctions.some(j=>insideJunction(j,p)))||(!this.economy.sandbox&&this.economy.coins<path.length*beltPrice))return false;
     if(!this.economy.sandbox)this.economy.coins-=path.length*beltPrice;
     this.belts.push(...path);return true;
   }
@@ -275,7 +275,8 @@ export class Conveyors {
   }
   restore(raw:unknown,junctions?:unknown){
     if(Array.isArray(raw))for(const b of raw){
-      if(!b||![b.startHeight??0,b.endHeight??0].every(h=>Number.isFinite(h)&&h>=0&&h<=12&&Number.isInteger(h*2))||Math.abs((b.endHeight??0)-(b.startHeight??0))>.5||![b.x,b.z,b.rotation,b.progress].every(Number.isFinite)||!['straight','left','right'].includes(b.shape)||!(b.item===null||isMaterial(b.item))||(b.path!==undefined?!validStoredPath(b.path)||this.belts.some(n=>close(point(n,false),point(b,false),.001)):this.belts.some(n=>close(n,b,.8))))continue;
+      if(!b||![b.x,b.z,b.rotation,b.progress].every(Number.isFinite)||!['straight','left','right'].includes(b.shape)||!(b.item===null||isMaterial(b.item))||(b.path!==undefined?!validStoredPath(b.path)||this.belts.some(n=>close(point(n,false),point(b,false),.001)):this.belts.some(n=>close(n,b,.8))))continue;
+      if(!validBeltElevation(b))continue;
       this.belts.push({...b,progress:Math.max(0,Math.min(1,b.progress))});
     }
     if(Array.isArray(junctions))for(const raw of junctions){
