@@ -8,14 +8,22 @@ export class ExperimentalPathTracing {
   private cameraMatrix = new T.Matrix4();
   private projection = new T.Matrix4();
   constructor(private renderer: T.WebGLRenderer, private status: (s: string) => void) {}
+  private diagnostic(stage: string, error: unknown) {
+    const gl = this.renderer.getContext();
+    const message = error instanceof Error ? error.message : String(error);
+    return `PT ${stage}: ${message} | float=${this.renderer.extensions.has('EXT_color_buffer_float')} | texture=${gl.getParameter(gl.MAX_TEXTURE_SIZE)} | lost=${gl.isContextLost()}`;
+  }
   async enable(scene: T.Scene, camera: T.PerspectiveCamera) {
     this.disable();
     const generation = this.generation;
     this.status('Preparando path tracing…');
+    let stage = 'GPU';
     try {
       if (!this.renderer.extensions.has('EXT_color_buffer_float')) throw new Error('GPU sin buffers flotantes');
+      stage = 'import';
       const { WebGLPathTracer } = await import('three-gpu-pathtracer');
       if (generation !== this.generation) return;
+      stage = 'constructor';
       const tracer = new WebGLPathTracer(this.renderer);
       this.tracer = tracer;
       tracer.renderScale = .35;
@@ -24,13 +32,16 @@ export class ExperimentalPathTracing {
       tracer.lowResScale = .5;
       scene.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
+      stage = 'BVH/escena';
       tracer.setScene(scene, camera);
       this.cameraMatrix.copy(camera.matrixWorld);
       this.projection.copy(camera.projectionMatrix);
       this.status('PT · escena estática');
     } catch (error) {
+      if (generation !== this.generation) return;
+      const detail = this.diagnostic(stage, error);
       this.disable();
-      this.status('PT no disponible · raster');
+      this.status(detail);
       console.warn('Path tracing initialization failed', error);
     }
   }
@@ -53,8 +64,9 @@ export class ExperimentalPathTracing {
       tracer.renderSample();
       return true;
     } catch (error) {
+      const detail = this.diagnostic('render', error);
       this.disable();
-      this.status('PT interrumpido · raster');
+      this.status(detail);
       console.warn('Path tracing render failed', error);
       return false;
     }
