@@ -9,3 +9,9 @@
 #constructionButton{position:absolute;right:max(16px,env(safe-area-inset-right));top:70px;z-index:4;background:#ad8851;color:#171a16;font-weight:700}.buildTabs{display:flex;gap:5px;margin:12px 0;position:sticky;top:0;background:#242923;padding:6px 0;z-index:1}.buildTabs button{flex:1;padding:9px 5px;font-size:13px}.buildTabs button:disabled{opacity:1;background:#ad8851;color:#171a16}#market{top:125px;max-height:calc(100% - 145px)}@media(max-width:600px){#constructionButton{top:153px;font-size:12px}#market{top:200px;max-height:calc(100% - 215px)}}@media(pointer:coarse) and (orientation:landscape){#market{top:16px;max-height:calc(100% - 32px);width:min(440px,70%)}}
 
 #removeButton{position:absolute;right:max(16px,env(safe-area-inset-right));top:120px;z-index:4}#smartControls{position:absolute;bottom:105px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:4}#smartControls[hidden]{display:none}@media(max-width:600px){#removeButton{top:198px;font-size:12px}}@media(pointer:coarse) and (orientation:portrait){#smartControls{bottom:240px}}
+
+#smartControls{max-width:calc(100% - 24px);justify-content:center}
+#smartControls button{min-height:44px;padding:10px 12px}
+#smartConfirm:not(:disabled){background:#ad8851;color:#171a16;font-weight:700}
+#smartUndo[hidden]{display:none}
+@media(max-width:400px){#smartControls{gap:5px}#smartControls button{font-size:12px;padding:10px}}

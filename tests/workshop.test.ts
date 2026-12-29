@@ -58,3 +58,60 @@ assert.equal(direct?.length,4);
 assert.equal(route({x:0,z:0},0,{x:4,z:0},0,()=>false),null);
 const corner=route({x:0,z:0},0,{x:2.5,z:-2.5},Math.PI/2,()=>true);
 assert.ok(corner?.some(b=>b.shape==='left'));
+
+import {buildPath,validPath,beltPoint,distance,nearestAnchor,type Anchor} from '../src/belt-path';
+const pe=new Economy(true),pw=new Workshop(pe),pv=new Conveyors(pe,pw);
+pw.buy('cutter',0,0,0);pw.buy('polisher',6,0,0);
+const [pc,pp]=pw.installed;
+const start:Anchor={position:port(pc,'output'),direction:{x:1,z:0}};
+const finish:Anchor={position:port(pp,'input'),direction:{x:1,z:0}};
+const free=(p:{x:number;z:number})=>pw.installed.every(m=>Math.abs(p.x-m.x)>=1.23||Math.abs(p.z-m.z)>=1.23);
+const exact=buildPath([start,finish])!;
+assert.equal(exact.length,4);
+assert.equal(distance(beltPoint(exact[0],0),start.position),0);
+assert.equal(distance(beltPoint(exact.at(-1)!,1),finish.position),0);
+assert.ok(validPath(exact,[],free));
+assert.ok(pv.installPath(exact,free));
+assert.equal(pv.installPath(exact,free),false);
+pc.output=3;pp.input=20;
+for(let i=0;i<12;i++)pv.tick(1);
+assert.equal(pv.belts.filter(b=>b.item).length,3);
+const reload=new Conveyors(pe,pw);reload.restore(JSON.parse(JSON.stringify(pv.belts)));
+assert.deepEqual(reload.belts,pv.belts);
+pp.input=0;
+for(let i=0;i<12;i++)reload.tick(1);
+assert.equal(pp.input,3);
+pw.tick(10);assert.ok(pp.output>0);
+const curved=buildPath([start,{position:{x:3,z:0}},{position:{x:3,z:3}},{position:{x:7,z:3}}])!;
+assert.ok(curved.some(b=>b.path?.control));
+assert.ok(validPath(curved,[],()=>true));
+assert.equal(validPath(curved,[],p=>!(p.z>1&&p.z<2)),false);
+for(let i=1;i<curved.length;i++)assert.ok(distance(beltPoint(curved[i-1],1),beltPoint(curved[i],0))<.001);
+assert.equal(nearestAnchor({x:1.2,z:.1},[start]),start);
+const extension=buildPath([{position:{x:7,z:3}},{position:{x:9.25,z:3}}])!;
+assert.ok(validPath(extension,curved,()=>true));
+const open=new Conveyors(pe,pw);
+assert.ok(open.installPath(curved,()=>true));assert.ok(open.installPath(extension,()=>true));
+pc.output=1;
+for(let i=0;i<40;i++)open.tick(1);
+assert.equal(open.belts.at(-1)?.item,'cut');
+const poor=new Economy(),poorBelts=new Conveyors(poor,new Workshop(poor));
+poor.coins=5;
+assert.equal(poorBelts.installPath(exact,()=>true),false);
+assert.equal(poor.coins,5);assert.equal(poorBelts.belts.length,0);
+assert.equal(buildPath([{position:{x:0,z:0}},{position:{x:1,z:0}},{position:{x:0,z:0}}]),null);
+console.log('Waypoint paths: fractional ports, bends, obstacles, snap, extension, open ends and atomic purchase OK');
+
+// Orthogonal machine ports and a short fractional connection after a bend.
+const turned=buildPath([
+  {position:{x:0,z:0},direction:{x:1,z:0}},
+  {position:{x:2,z:0}},
+  {position:{x:2,z:-3.5},direction:{x:0,z:-1}}
+])!;
+assert.ok(turned.some(b=>b.path?.control));
+assert.ok(validPath(turned,[],()=>true));
+assert.equal(validPath(turned,exact,()=>true),false);
+const bad=new Conveyors(pe,pw);
+bad.restore([{...exact[0],path:{start:{x:0,z:0},end:{x:Infinity,z:0}}}]);
+assert.equal(bad.belts.length,0);
+assert.equal(bad.installPath([exact[0],exact[2]],()=>true),false);

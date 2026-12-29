@@ -1,4 +1,4 @@
-import {route} from './routing';
+import {buildPath, beltPoint, samples, distance, nearestAnchor, validPath, type Anchor, type Position} from './belt-path';
 import * as T from 'three';
 import './style.css';
 import {terrainMaterial,decorate} from './art';
@@ -40,14 +40,38 @@ for(const st of stations)renderStation(st);const quarrySign=new T.Group();quarry
 const machineGroups=new Map<InstalledMachine,T.Group>();
 function renderProcessor(m:InstalledMachine){const g=new T.Group();g.position.set(m.x,0,m.z);g.rotation.y=m.rotation;scene.add(g);machineGroups.set(m,g);part(g,new T.BoxGeometry(2,.25,1.7),bark,0,.13,0);for(const x of [-.7,.7])part(g,new T.BoxGeometry(.18,.85,1.2),bark,x,.55,0);part(g,new T.BoxGeometry(1.9,.18,1.5),bark,0,1,0);const disk=part(g,new T.CylinderGeometry(.45,.45,.16,16),m.id==='braider'?mat(0xc9ad68):rock,0,1.35,0);disk.rotation.x=Math.PI/2;disk.name='rotor';if(m.id==='saw')part(g,new T.BoxGeometry(1.7,.14,.3),mat(0xb98d58),0,1.15,.4);if(m.id==='cutter'||m.id==='polisher')part(g,new T.BoxGeometry(.65,.45,.6),limestone,.45,1.25,.4);for(const side of ['input','output'] as const){const x=side==='input'?-1.25:1.25;part(g,new T.BoxGeometry(.55,.18,1),mat(side==='input'?0x8e7855:0xb9aa88),x,.85,0);const marker=new T.Group();marker.position.x=x;g.add(marker);label(marker,side==='input'?'Entrada':'Salida',1.45);}label(g,catalog.find(c=>c.id===m.id)!.name,2.05);}
 const beltVisuals=new Map<Belt,{group:T.Group;cargo:T.Mesh}>();
-function renderBelt(b:Belt){const g=new T.Group();g.position.set(b.x,0,b.z);g.rotation.y=b.rotation;scene.add(g);part(g,new T.BoxGeometry(.98,.16,.98),bark,0,.67,0);for(const x of [-.38,-.13,.13,.38]){const roller=part(g,new T.CylinderGeometry(.09,.09,.84,8),mat(0xb39a70),x,.82,0);roller.rotation.x=Math.PI/2;}for(const x of [-.35,.35])part(g,new T.BoxGeometry(.13,.65,.13),bark,x,.32,0);const arrow=new T.ArrowHelper(new T.Vector3(b.shape==='straight'?1:0,0,b.shape==='left'?-1:b.shape==='right'?1:0),new T.Vector3(0,.96,0),.43,0xffd46a,.15,.12);g.add(arrow);const cargo=part(g,new T.BoxGeometry(.28,.23,.28),mat(0xc6b99d),0,1.02,0);beltVisuals.set(b,{group:g,cargo});}
-function updateBelts(dt:number){if(conveyors.tick(dt))refresh();for(const [b,v] of beltVisuals){v.cargo.visible=!!b.item;const a=point(b,false),c=point(b,true),t=b.progress;const x=b.shape==='straight'?a.x+(c.x-a.x)*t:(1-t)*(1-t)*a.x+2*t*(1-t)*b.x+t*t*c.x;const z=b.shape==='straight'?a.z+(c.z-a.z)*t:(1-t)*(1-t)*a.z+2*t*(1-t)*b.z+t*t*c.z;v.cargo.position.copy(v.group.worldToLocal(new T.Vector3(x,1.02,z)));(v.cargo.material as T.MeshStandardMaterial).color.set(b.item==='wood'||b.item==='plank'?0xa77547:b.item==='fiber'||b.item==='rope'?0xd7b960:0xc6b99d);}}
+const rollerMaterial=mat(0xb39a70);
+function renderBelt(b:Belt){
+  const g=new T.Group();scene.add(g);
+  const positions=samples(b,.22);
+  for(let i=1;i<positions.length;i++){
+    const a=positions[i-1],c=positions[i],length=distance(a,c),x=(a.x+c.x)/2,z=(a.z+c.z)/2;
+    const rotation=Math.atan2(a.z-c.z,c.x-a.x);
+    const bed=part(g,new T.BoxGeometry(length+.025,.16,.84),bark,x,.67,z);bed.rotation.y=rotation;
+    const roller=part(g,new T.CylinderGeometry(.08,.08,.76,8),rollerMaterial,x,.82,z);roller.rotation.set(Math.PI/2,0,0);roller.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),rotation));
+  }
+  const center=beltPoint(b,.5);
+  part(g,new T.BoxGeometry(.13,.65,.13),bark,center.x,.32,center.z);
+  const a=beltPoint(b,.35),c=beltPoint(b,.65);
+  g.add(new T.ArrowHelper(new T.Vector3(c.x-a.x,0,c.z-a.z).normalize(),new T.Vector3(a.x,.96,a.z),Math.max(.12,distance(a,c)),0xffd46a,.1,.09));
+  const cargo=part(g,new T.BoxGeometry(.28,.23,.28),mat(0xc6b99d),center.x,1.02,center.z);
+  cargo.visible=false;beltVisuals.set(b,{group:g,cargo});
+}
+function updateBelts(dt:number){
+  if(conveyors.tick(dt))refresh();
+  for(const [b,v] of beltVisuals){
+    v.cargo.visible=!!b.item;
+    if(!b.item)continue;
+    const p=beltPoint(b,b.progress);v.cargo.position.set(p.x,1.02,p.z);
+    (v.cargo.material as T.MeshStandardMaterial).color.set(b.item==='wood'||b.item==='plank'?0xa77547:b.item==='fiber'||b.item==='rope'?0xd7b960:0xc6b99d);
+  }
+}
 function nearby(){const choices:{station?:Station;machine?:InstalledMachine;x:number;z:number}[]=[...stations.map(s=>({station:s,x:s.x,z:s.z})),...workshop.installed.map(m=>({machine:m,x:m.x,z:m.z}))];return choices.filter(s=>Math.hypot(camera.position.x-s.x,camera.position.z-s.z)<2.8).sort((a,b)=>Math.hypot(camera.position.x-a.x,camera.position.z-a.z)-Math.hypot(camera.position.x-b.x,camera.position.z-b.z))[0];}
 let placement:{belt?:Shape;id?:MachineId;station?:Station;rotation:number}|null=null;
 const ghost=new T.Mesh(new T.BoxGeometry(2.7,.08,2),new T.MeshBasicMaterial({color:0x70cf93,transparent:true,opacity:.55}));ghost.visible=false;scene.add(ghost);
 const buildControls=document.createElement('div');buildControls.id='buildControls';buildControls.hidden=true;buildControls.innerHTML='<button id="rotateBuild">Girar · R</button><button id="confirmBuild">Colocar · E</button><button id="cancelBuild">Cancelar</button>';app.append(buildControls);
 function site(){const x=camera.position.x-Math.sin(yaw)*4,z=camera.position.z-Math.cos(yaw)*4;const scale=placement?.belt?4:1;return {x:Math.round(x*scale)/scale,z:Math.round(z*scale)/scale};}
-function validSite(x:number,z:number){if(placement?.belt)return (economy.sandbox||economy.coins>=beltPrice)&&x>-42&&x<24&&z>-33&&z<30&&!(x<-22&&x>-37&&z>7&&z<21)&&!(Math.abs(x)<11&&z>-33&&z<-11)&&stations.every(s=>Math.hypot(s.x-x,s.z-z)>1.9)&&workshop.installed.every(m=>Math.hypot(m.x-x,m.z-z)>=1.75)&&conveyors.belts.every(b=>Math.hypot(b.x-x,b.z-z)>=.99)&&nodes.every(n=>Math.hypot(n.position.x-x,n.position.z-z)>1);return conveyors.belts.every(b=>Math.hypot(b.x-x,b.z-z)>1.7)&& x>-42&&x<24&&z>-33&&z<30&&!(Math.abs(x)<7&&z<-14)&&!(x<-22&&x>-37&&z>7&&z<21)&&!(Math.abs(x)<11&&z>-33&&z<-11)&&(!automation.built.has('extractor')||Math.hypot(x+29,z-5.8)>3)&&stations.every(s=>s===placement?.station||Math.hypot(s.x-x,s.z-z)>3.2)&&workshop.installed.every(m=>Math.hypot(m.x-x,m.z-z)>3)&&nodes.every(n=>Math.hypot(n.position.x-x,n.position.z-z)>1.6);}
+function validSite(x:number,z:number){if(placement?.belt)return (economy.sandbox||economy.coins>=beltPrice)&&x>-42&&x<24&&z>-33&&z<30&&!(x<-22&&x>-37&&z>7&&z<21)&&!(Math.abs(x)<11&&z>-33&&z<-11)&&stations.every(s=>Math.hypot(s.x-x,s.z-z)>1.9)&&workshop.installed.every(m=>Math.hypot(m.x-x,m.z-z)>=1.75)&&conveyors.belts.every(b=>samples(b).every(p=>Math.hypot(p.x-x,p.z-z)>=.7))&&nodes.every(n=>Math.hypot(n.position.x-x,n.position.z-z)>1);return conveyors.belts.every(b=>samples(b).every(p=>Math.hypot(p.x-x,p.z-z)>1.45))&& x>-42&&x<24&&z>-33&&z<30&&!(Math.abs(x)<7&&z<-14)&&!(x<-22&&x>-37&&z>7&&z<21)&&!(Math.abs(x)<11&&z>-33&&z<-11)&&(!automation.built.has('extractor')||Math.hypot(x+29,z-5.8)>3)&&stations.every(s=>s===placement?.station||Math.hypot(s.x-x,s.z-z)>3.2)&&workshop.installed.every(m=>Math.hypot(m.x-x,m.z-z)>3)&&nodes.every(n=>Math.hypot(n.position.x-x,n.position.z-z)>1.6);}
 function beginPlacement(p:NonNullable<typeof placement>){placement=p;ghost.scale.set(p.belt?1/2.7:1,1,p.belt?1/2:1);setMenu(null);buildControls.hidden=false;ghost.visible=true;}
 function cancelPlacement(){placement=null;ghost.visible=false;buildControls.hidden=true;}
 function rotatePlacement(){if(placement)placement.rotation+=Math.PI/2;}
@@ -86,7 +110,7 @@ const title=view==='construction'?'Construcción · Producción':view==='transpo
 if(view==='trade'){body='<h3>Vender materiales</h3>'+ (Object.keys(prices) as Material[]).map(m=>'<div class="trade"><span>'+materialNames[m]+' · '+inventory[m]+'</span><button data-sell="'+m+'" '+(!inventory[m]?'disabled':'')+'>Vender 1 · '+prices[m]+'</button><button data-all="'+m+'" '+(!inventory[m]?'disabled':'')+'>Todo</button></div>').join('')+'<h3>Herramientas</h3>'+button('upgrade',economy.level>=3?'Nivel máximo':'Mejorar · '+[20,65,150][economy.level]+' monedas',economy.level>=3||(!economy.sandbox&&economy.coins<([20,65,150][economy.level]??Infinity)));}
 if(view==='construction'||view==='stone'||view==='wood'||view==='fiber'){body='<p>Selecciona una máquina y colócala en terreno libre. El coste se descuenta al confirmar.</p>'+catalog.filter(c=>view==='construction'||c.shop===view).map(c=>{const r=recipes[c.recipe];return '<div class="tech"><strong>'+c.name+'</strong><small>'+r.amount+' '+materialNames[r.input]+' → 1 '+materialNames[r.output]+' · '+r.seconds+' s</small><small>'+(economy.sandbox?'Gratis':c.price+' monedas')+(r.level?' · Herramientas nivel '+(r.level+1):'')+'</small><button data-buy="'+c.id+'" '+((!economy.sandbox&&economy.coins<c.price)?'disabled':'')+'>Comprar y colocar</button></div>';}).join('');}
 if(view==='processor'&&selectedMachine){const m=selectedMachine,r=recipeFor(m);body='<h3>Producción continua</h3><p>'+r.amount+' '+materialNames[r.input]+' → 1 '+materialNames[r.output]+'</p><p>Entrada: '+m.input+'/'+capacity(m)+' · Salida: '+m.output+'/'+capacity(m)+'</p><p id="jobStatus"></p>'+button('process','Depositar materiales')+button('collectProcessor','Recoger producto',!m.output)+'<h3>Mejoras</h3>'+button('storageUpgrade','Capacidad '+capacity(m)+' · '+(upgradeCost(m,'storageLevel')??'Máximo')+' monedas',upgradeCost(m,'storageLevel')===undefined||(!economy.sandbox&&economy.coins<upgradeCost(m,'storageLevel')))+button('speedUpgrade','Cadencia '+duration(m).toFixed(2)+' s · '+(upgradeCost(m,'speedLevel')??'Máximo')+' monedas',upgradeCost(m,'speedLevel')===undefined||(!economy.sandbox&&economy.coins<upgradeCost(m,'speedLevel')));}
-if(view==='transport'){body=button('smartConnect','Conectar máquinas automáticamente')+'<h3>Cintas · Gratis (pruebas)</h3><p>Conecta salida con entrada. Gira para orientar la flecha.</p>'+button('beltStraight','Cinta recta',(!economy.sandbox&&economy.coins<5))+button('beltLeft','Curva izquierda',(!economy.sandbox&&economy.coins<5))+button('beltRight','Curva derecha',(!economy.sandbox&&economy.coins<5))+'<h3>Transporte</h3><p>Piedra entregada: '+delivered+'</p>'+button('buildSled','Comprar trineo · Gratis',!!sled||(!economy.sandbox&&(!research.unlocked.has('sled')||inventory.plank<3||inventory.rope<1)))+button('dispatch',sledMoving?'En tránsito':'Enviar hasta 12 piedras',!sled||sledMoving||inventory.stone<1);}
+if(view==='transport'){body=button('smartConnect','Trazar cinta por puntos')+'<h3>Cintas · Gratis (pruebas)</h3><p>Marca el inicio y los puntos del recorrido; confirma al terminar. También puedes dejar extremos abiertos.</p>'+'<h3>Transporte</h3><p>Piedra entregada: '+delivered+'</p>'+button('buildSled','Comprar trineo · Gratis',!!sled||(!economy.sandbox&&(!research.unlocked.has('sled')||inventory.plank<3||inventory.rope<1)))+button('dispatch',sledMoving?'En tránsito':'Enviar hasta 12 piedras',!sled||sledMoving||inventory.stone<1);}
 if(view==='mechanics'){body='<h3>Energía mecánica</h3><p>Potencia: '+automation.power+' · Conectada: '+automation.connected+'</p><p>Extracción: '+(automation.running?'90 piedras/min':'Detenida')+' · Total: '+automation.produced+'</p>'+machines.map(m=>'<div class="tech"><strong>'+m.name+'</strong><small>'+(economy.sandbox?'Gratis':names(m.cost))+'</small><button data-machine="'+m.id+'" '+(!automation.canBuild(m.id)?'disabled':'')+'>'+(automation.built.has(m.id)?'Instalada':'Comprar e instalar')+'</button></div>').join('')+button('togglePower',automation.enabled?'Pausar extractor':'Activar extractor')+'<h3>Automatización</h3>'+button('autoRefine','Refinado: '+(autoRefine?'Activo':'Inactivo'),(!automation.built.has('extractor')||!workshop.installed.some(m=>m.id==='cutter')))+button('autoTransport','Transporte: '+(autoTransport?'Activo':'Inactivo'),!sled||!automation.built.has('transmission'))+button('autoBuild','Construcción: '+(autoBuild?'Activa':'Inactiva'),!automation.built.has('transmission'));}
 if(view==='global'){body='<h3>Inventario</h3>'+Object.keys(prices).map(m=>'<div class="trade"><span>'+materialNames[m as Material]+'</span>'+inventory[m as Material]+'</div>').join('')+'<h3>Tecnología</h3>'+technologies.map(t=>'<div class="tech"><strong>'+t.name+'</strong><small>'+t.description+'</small><small>'+(economy.sandbox?'Gratis':t.coins+' monedas · '+names(t.materials))+'</small><small>Requiere: '+(t.requires.map(id=>technologies.find(x=>x.id===id)?.name).join(', ')||'Nada')+'</small><button data-tech="'+t.id+'" '+(!research.available(t)?'disabled':'')+'>'+(research.unlocked.has(t.id)?'Desbloqueada':'Investigar')+'</button></div>').join('')+'<h3>Pirámide</h3><p>'+monument.count+' / '+DEMO_BLOCKS+' bloques · '+delivered+' disponibles en obra</p>'+button('placeBlocks','Colocar hasta 10 bloques',!delivered||monument.count>=DEMO_BLOCKS)+'<p>Tiempo: '+Math.floor(played/60)+' min</p>'+button('saveGame','Guardar partida')+'<p id="saveStatus"></p>';}
 if(selectedStation&&selectedStation.kind!=='trade')body+='<h3>Ubicación</h3>'+button('moveStation','Reubicar banco o almacén');
@@ -105,7 +129,7 @@ function feedback(o:T.Mesh,amount:number){swing=.24;sound();vibrate(25);const hi
 function updateFeedback(dt:number){swing=Math.max(0,swing-dt);held.visible=active&&!menuOpen&&tool!=='fiber';head.visible=tool==='stone';axe.visible=tool==='wood';held.rotation.x=-Math.sin(swing/.24*Math.PI)*1.1;for(let i=chips.length-1;i>=0;i--){const c=chips[i];c.life-=dt;c.velocity.y-=dt*5;c.mesh.position.addScaledVector(c.velocity,dt);c.mesh.rotation.x+=dt*5;c.mesh.scale.setScalar(Math.min(1,Math.max(0,c.life*4)));if(c.life<=0){scene.remove(c.mesh);chips.splice(i,1);}}for(const [o,a] of impacts){a.time+=dt;o.scale.copy(a.base).multiplyScalar(1-.09*Math.sin(Math.min(1,a.time/.18)*Math.PI));if(a.time>=.18){o.scale.copy(a.base);impacts.delete(o);}}}
 function gather(){if(active&&!menuOpen&&smartMode){smartSelect();return;}if(!active||menuOpen||performance.now()-last<350/(1+economy.level*.35))return;last=performance.now();if(placement){confirmPlacement();return;}const aimed=target();const near=aimed?.userData.kind===tool?undefined:nearby();const st=near?.station;if(near?.machine){const m=near.machine;const a=port(m,'input'),b=port(m,'output');const dist=(p:{x:number;z:number})=>Math.hypot(camera.position.x-p.x,camera.position.z-p.z);let n=0;if(dist(a)<dist(b)){if(recipeFor(m).input==='stone'&&carried){const k=workshop.accept(m,'stone',carried);carried-=k;n+=k;}n+=workshop.deposit(m);}else n=workshop.collect(m);if(n){vibrate(35);refresh();saveGame();}else setMenu('processor',undefined,m);return;}if(st){if(st.kind==='deposit'){if(carried){inventory.stone+=carried;carried=0;vibrate(50);refresh();}else setMenu('deposit',st);}else setMenu(st.kind,st);return;}const o=target();if(!o||o.userData.kind!==tool)return;o.userData.hp--;const amount=o.userData.quarry?(o.userData.hp<=0?8*(1+economy.level)+(research.unlocked.has('lever')?4:0):0):1+economy.level+(tool==='stone'&&research.unlocked.has('lever')?2:0);if(o.userData.quarry)carried+=amount;else inventory[tool]+=amount;feedback(o,amount);refresh();if(o.userData.hp<=0&&o.userData.quarry){o.userData.hp=8;vibrate(55);return;}if(o.userData.hp<=0){nodes.splice(nodes.indexOf(o),1);impacts.delete(o);if(tool==='wood'){const start=performance.now();const fall=()=>{const p=Math.min(1,(performance.now()-start)/650);o.rotation.z=p*Math.PI/2;if(p<1)requestAnimationFrame(fall);else{scene.remove(o);o.geometry.dispose();}};fall();}else{scene.remove(o);o.geometry.dispose();}vibrate(55);}}
 document.querySelector<HTMLButtonElement>('#start')!.onclick=()=>{active=true;document.querySelector('#intro')!.classList.add('hidden');if(!touch)renderer.domElement.requestPointerLock();};
-document.addEventListener('keydown',e=>{if(e.code==='Escape'&&smartMode){endSmart();return;}if(e.code==='KeyX'&&!e.repeat){beginSmart('remove');return;}if(e.code==='KeyQ'||e.code==='Tab'||e.code==='KeyT')endSmart();if(placement&&e.code==='KeyR'&&!e.repeat){rotatePlacement();return;}if(placement&&e.code==='Escape'){cancelPlacement();return;}if(e.code==='KeyQ'&&!e.repeat){e.preventDefault();toggleConstruction();return;}if(e.code==='Tab'){e.preventDefault();if(!e.repeat)toggleMarket();return;}if(e.code==='KeyT'&&!e.repeat){toggleMarket();return;}if(menuOpen)return;keys.add(e.code);if(e.code==='Digit1')select('stone');if(e.code==='Digit2')select('wood');if(e.code==='Digit3')select('fiber');if(e.code==='KeyE')gather();});document.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();sx=sy=0;});
+document.addEventListener('keydown',e=>{if(smartMode&&e.code==='Enter'&&!e.repeat){e.preventDefault();confirmSmart();return;}if(smartMode==='connect'&&e.code==='Backspace'&&!e.repeat){e.preventDefault();undoSmart();return;}if(e.code==='Escape'&&smartMode){endSmart();return;}if(e.code==='KeyX'&&!e.repeat){beginSmart('remove');return;}if(e.code==='KeyQ'||e.code==='Tab'||e.code==='KeyT')endSmart();if(placement&&e.code==='KeyR'&&!e.repeat){rotatePlacement();return;}if(placement&&e.code==='Escape'){cancelPlacement();return;}if(e.code==='KeyQ'&&!e.repeat){e.preventDefault();toggleConstruction();return;}if(e.code==='Tab'){e.preventDefault();if(!e.repeat)toggleMarket();return;}if(e.code==='KeyT'&&!e.repeat){toggleMarket();return;}if(menuOpen)return;keys.add(e.code);if(e.code==='Digit1')select('stone');if(e.code==='Digit2')select('wood');if(e.code==='Digit3')select('fiber');if(e.code==='KeyE')gather();});document.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();sx=sy=0;});
 function look(dx:number,dy:number){yaw-=dx*.003;pitch=T.MathUtils.clamp(pitch-dy*.003,-1.45,1.45);}
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement)look(e.movementX,e.movementY);});
 renderer.domElement.addEventListener('click',()=>{if(!active||touch||menuOpen)return;if(document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();else gather();});
@@ -119,28 +143,129 @@ function saveGame(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:1,
 function restoreGame(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;const d=JSON.parse(raw);if(d.version!==1)return;carried=Math.max(0,Number(d.carried)||0);milestone=Math.max(0,Math.min(11,Number(d.milestone)||0));for(const m of Object.keys(prices) as Material[])inventory[m]=Math.max(0,Math.floor(Number(d.inventory[m])||0));economy.coins=Math.max(0,Number(d.coins)||0);economy.level=T.MathUtils.clamp(Number(d.level)||0,0,3);economy.job=d.job??null;research.unlocked=new Set(d.research);automation.built=new Set(d.built);automation.enabled=!!d.enabled;automation.produced=d.produced||0;for(const id of automation.built)buildMachine(id,true);if(d.sled)buildSled(true);delivered=(d.delivered||0)+(d.cargo||0);monument.add(d.blocks||0);autoRefine=!!d.autoRefine;autoTransport=!!d.autoTransport;autoBuild=!!d.autoBuild;played=d.played||0;camera.position.fromArray(d.position);yaw=d.yaw||0;pitch=d.pitch||0;if(Array.isArray(d.stations))for(const v of d.stations){const st=stations.find(s=>s.kind===v.kind);if(st&&!(st.kind==='deposit'&&d.layoutVersion!==2&&v.x===-5&&v.z===9)&&Number.isFinite(v.x)&&Number.isFinite(v.z)&&Number.isFinite(v.rotation)){Object.assign(st,{x:v.x,z:v.z,rotation:v.rotation});renderStation(st);}}if(Array.isArray(d.processors))for(const v of d.processors){if(catalog.some(c=>c.id===v.id)&&[v.x,v.z,v.rotation,v.remaining].every(Number.isFinite)){const m=workshop.restore(v);if(m)renderProcessor(m);}}conveyors.restore(d.belts);for(const b of conveyors.belts)renderBelt(b);const remaining=new Map<number,number>(d.nodes.map((n:{id:number,hp:number})=>[n.id,n.hp]));for(let i=nodes.length-1;i>=0;i--){const n=nodes[i];if(n.userData.quarry){n.userData.hp=d.quarryVersion===2?Math.max(1,remaining.get(n.userData.id)??8):8;continue;}if(!remaining.has(n.userData.id)){scene.remove(n);n.geometry.dispose();nodes.splice(i,1);}else n.userData.hp=remaining.get(n.userData.id);}refresh();}catch(e){console.warn('Save could not be restored',e);}}
 
 type SmartMode='connect'|'remove';
-let smartMode:SmartMode|null=null,source:InstalledMachine|null=null,smartMessage='';
-let planned:Belt[]|null=null,plannedTarget:InstalledMachine|null=null;
+let smartMode:SmartMode|null=null,smartMessage='';
+let waypoints:Anchor[]=[],hover:Anchor|null=null,previewKey='';
 const marked=new Set<InstalledMachine|Belt>();
 const smartPreview=new T.Group();scene.add(smartPreview);
 const smartGeometry=new T.BoxGeometry(.94,.08,.94);
 const smartMaterial=new T.MeshBasicMaterial({color:0x70cf93,transparent:true,opacity:.65});
 const removeMaterial=new T.MeshBasicMaterial({color:0xe66352,transparent:true,opacity:.65});
 const smartControls=document.createElement('div');smartControls.id='smartControls';smartControls.hidden=true;
-smartControls.innerHTML='<button id="smartConfirm">Confirmar</button><button id="smartCancel">Cancelar</button>';app.append(smartControls);
+smartControls.innerHTML='<button id="smartUndo">Deshacer</button><button id="smartConfirm">Confirmar ↵</button><button id="smartCancel">Cancelar</button>';app.append(smartControls);
 const removeButton=document.createElement('button');removeButton.id='removeButton';removeButton.textContent='Desmontar · X';app.append(removeButton);
 removeButton.onclick=()=>beginSmart('remove');
-function endSmart(){smartMode=null;source=null;planned=null;plannedTarget=null;marked.clear();smartPreview.clear();smartControls.hidden=true;}
-function beginSmart(mode:SmartMode){if(!active)return;endSmart();cancelPlacement();setMenu(null);smartMode=mode;smartControls.hidden=false;smartMessage=mode==='connect'?'Apunta a la máquina de origen y selecciona':'Selecciona máquinas o cintas para desmontar';}
+function endSmart(){smartMode=null;waypoints=[];hover=null;previewKey='';marked.clear();smartPreview.clear();smartControls.hidden=true;}
+function beginSmart(mode:SmartMode){
+  if(!active)return;
+  endSmart();cancelPlacement();setMenu(null);smartMode=mode;smartControls.hidden=false;
+  smartControls.querySelector<HTMLButtonElement>('#smartUndo')!.hidden=mode!=='connect';
+  smartControls.querySelector<HTMLButtonElement>('#smartConfirm')!.disabled=mode==='connect';
+  smartMessage=mode==='connect'?'Marca el inicio en terreno o salida · E / Seleccionar':'Selecciona máquinas o cintas para desmontar';
+}
 function aimBuilt(){const groups=[...machineGroups.values(),...[...beltVisuals.values()].map(v=>v.group)];const r=new T.Raycaster();r.setFromCamera(new T.Vector2(0,0),camera);r.far=12;const hit=r.intersectObjects(groups,true)[0];if(!hit)return null;let o:T.Object3D|null=hit.object;while(o){for(const [m,g] of machineGroups)if(g===o)return m;for(const [b,v] of beltVisuals)if(v.group===o)return b;o=o.parent;}return null;}
-function routeValid(b:Belt){const {x,z}=b;return x>-42&&x<24&&z>-33&&z<30&&!(x<-22&&x>-37&&z>7&&z<21)&&!(Math.abs(x)<11&&z>-33&&z<-11)&&stations.every(s=>Math.hypot(s.x-x,s.z-z)>1.9)&&workshop.installed.every(m=>Math.hypot(m.x-x,m.z-z)>=1.74)&&conveyors.belts.every(n=>Math.hypot(n.x-x,n.z-z)>=.99)&&nodes.every(n=>Math.hypot(n.position.x-x,n.position.z-z)>1)&&(!automation.built.has('extractor')||Math.hypot(x+29,z-5.8)>3);}
-function planTo(m:InstalledMachine){if(!source||m===source||recipeFor(source).output!==recipeFor(m).input)return null;return route(port(source,'output'),source.rotation,port(m,'input'),m.rotation,routeValid);}
-function paintSmart(){smartPreview.clear();if(smartMode==='connect'){for(const b of planned??[]){const mesh=new T.Mesh(smartGeometry,smartMaterial);mesh.position.set(b.x,.94,b.z);smartPreview.add(mesh);}}else for(const item of marked){const mesh=new T.Mesh(smartGeometry,removeMaterial);mesh.position.set(item.x,1.65,item.z);if('id'in item)mesh.scale.set(2.7,1,2);smartPreview.add(mesh);}}
-function updateSmart(){if(smartMode!=='connect'||!source)return;const target=aimBuilt();const m=target&&'id'in target?target:null;if(m===plannedTarget)return;plannedTarget=m;planned=m?planTo(m):null;smartMessage=planned?'Ruta válida · '+planned.length+' tramos · Confirmar':m?'Sin ruta compatible':'Apunta a la máquina de destino';paintSmart();}
-function smartSelect(){const item=aimBuilt();if(!item)return;if(smartMode==='remove'){if(marked.has(item))marked.delete(item);else marked.add(item);smartMessage=marked.size+' seleccionados · Confirmar para desmontar';paintSmart();return;}if(!('id'in item))return;if(!source){source=item;smartMessage='Apunta a la máquina de destino';return;}plannedTarget=item;planned=planTo(item);smartMessage=planned?'Ruta válida · '+planned.length+' tramos · Confirmar':'Sin ruta compatible';paintSmart();}
-function confirmSmart(){if(smartMode==='connect'){if(!planned||!plannedTarget)return;const path=planTo(plannedTarget);if(!path||(!economy.sandbox&&economy.coins<path.length*beltPrice))return;for(const b of path){if(conveyors.buy(b.x,b.z,b.rotation,b.shape))renderBelt(conveyors.belts.at(-1)!);}}else if(smartMode==='remove'){for(const item of marked){if('id'in item){const i=workshop.installed.indexOf(item);if(i<0)continue;const r=recipeFor(item);inventory[r.input]+=item.input+(item.remaining>0?r.amount:0);inventory[r.output]+=item.output;workshop.installed.splice(i,1);const g=machineGroups.get(item);if(g)scene.remove(g);machineGroups.delete(item);}else{const i=conveyors.belts.indexOf(item);if(i<0)continue;if(item.item)inventory[item.item]++;conveyors.belts.splice(i,1);const v=beltVisuals.get(item);if(v)scene.remove(v.group);beltVisuals.delete(item);}}}endSmart();refresh();saveGame();}
+function freeBeltPoint(p:Position){
+  const {x,z}=p;
+  return x>-41.5&&x<23.5&&z>-32.5&&z<29.5&&!(x<-21.5&&x>-37.5&&z>6.5&&z<21.5)&&!(Math.abs(x)<11.5&&z>-33&&z<-10.5)
+    &&stations.every(s=>Math.hypot(s.x-x,s.z-z)>1.9)
+    &&workshop.installed.every(m=>{
+      const dx=x-m.x,dz=z-m.z,localX=dx*Math.cos(m.rotation)-dz*Math.sin(m.rotation),localZ=dx*Math.sin(m.rotation)+dz*Math.cos(m.rotation);
+      return Math.abs(localX)>=1.23||Math.abs(localZ)>=1.23;
+    })&&nodes.every(n=>Math.hypot(n.position.x-x,n.position.z-z)>1)
+    &&(!automation.built.has('extractor')||Math.hypot(x+29,z-5.8)>3);
+}
+function availableAnchors(start:boolean):Anchor[]{
+  const connected=(p:Position,output:boolean)=>conveyors.belts.some(b=>distance(point(b,output),p)<(b.path?.start ? .001 : .12));
+  const side=start?'output':'input';
+  const anchors:Anchor[]=workshop.installed.filter(m=>!connected(port(m,side),!start)).map(m=>({
+    position:port(m,side),direction:{x:Math.cos(m.rotation),z:-Math.sin(m.rotation)},
+    label:(start?'Salida · ':'Entrada · ')+catalog.find(c=>c.id===m.id)!.name,
+    material:recipeFor(m)[side]
+  }));
+  for(const b of conveyors.belts){
+    const p=point(b,start);
+    if(connectedOther(b,p,!start)||workshop.installed.some(m=>distance(port(m,start?'input':'output'),p)<.38))continue;
+    const a=beltPoint(b,start ? .85 : 0),c=beltPoint(b,start?1:.15),d=distance(a,c);
+    if(d>0)anchors.push({position:p,direction:{x:(c.x-a.x)/d,z:(c.z-a.z)/d},label:start?'Extremo de salida':'Extremo de entrada'});
+  }
+  return anchors;
+}
+function connectedOther(b:Belt,p:Position,output:boolean){return conveyors.belts.some(n=>n!==b&&distance(point(n,output),p)<((b.path||n.path) ? .001 : .12));}
+function aimAnchor():Anchor{
+  const r=new T.Raycaster();r.setFromCamera(new T.Vector2(),camera);
+  const hit=r.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.85),new T.Vector3());
+  const p=hit&&hit.distanceTo(camera.position)<12?hit:camera.position.clone().addScaledVector(r.ray.direction,4);
+  const anchors=availableAnchors(!waypoints.length);
+  const built=aimBuilt();
+  if(built&&'id'in built){
+    const portPosition=port(built,waypoints.length?'input':'output');
+    const a=anchors.find(a=>distance(a.position,portPosition)<.001);
+    if(a&&distance(a.position,{x:p.x,z:p.z})<2.4)return a;
+  }
+  return nearestAnchor({x:Math.round(p.x*4)/4,z:Math.round(p.z*4)/4},anchors);
+}
+function evaluatePath(points:Anchor[]){
+  const path=buildPath(points);
+  const mismatch=points[0]?.material&&points.at(-1)?.material&&points[0].material!==points.at(-1)?.material;
+  const valid=!!path&&!mismatch&&validPath(path,conveyors.belts,freeBeltPoint)&&(economy.sandbox||economy.coins>=path.length*beltPrice);
+  return {path,valid,message:mismatch?'Material incompatible entre máquinas':!path?'Marca un punto distinto, sin giros en U':!valid?'Ruta bloqueada o sin monedas':'Ruta válida · '+path.length+' tramos'};
+}
+function paintSmart(path:Belt[]|null=null,valid=true){
+  smartPreview.clear();
+  if(smartMode==='connect'){
+    smartMaterial.color.set(valid?0x70cf93:0xe66352);
+    for(const b of path??[]){
+      const ps=samples(b,.22);
+      for(let i=1;i<ps.length;i++){
+        const a=ps[i-1],c=ps[i],mesh=new T.Mesh(smartGeometry,smartMaterial);
+        mesh.scale.set(distance(a,c)/.94+.03,1,.86);
+        mesh.rotation.y=Math.atan2(a.z-c.z,c.x-a.x);mesh.position.set((a.x+c.x)/2,.94,(a.z+c.z)/2);smartPreview.add(mesh);
+      }
+    }
+    for(const a of [...waypoints,...(hover?[hover]:[])]){
+      const mesh=new T.Mesh(smartGeometry,smartMaterial);mesh.scale.set(.32,3,.32);mesh.position.set(a.position.x,1.08,a.position.z);smartPreview.add(mesh);
+    }
+  }else for(const item of marked){const mesh=new T.Mesh(smartGeometry,removeMaterial);mesh.position.set(item.x,1.65,item.z);if('id'in item)mesh.scale.set(2.7,1,2);smartPreview.add(mesh);}
+}
+function updateSmart(){
+  if(smartMode!=='connect')return;
+  const locked=waypoints.length>1&&!!waypoints.at(-1)?.label;
+  hover=locked?null:aimAnchor();
+  const key=JSON.stringify([waypoints,hover]);
+  if(key===previewKey)return;previewKey=key;
+  const points=hover&&(!waypoints.length||distance(waypoints.at(-1)!.position,hover.position)>=.15)?[...waypoints,hover]:waypoints;
+  const result=evaluatePath(points);
+  smartMessage=points.length<2?(hover?.label??'Terreno libre')+' · Marca el inicio':(hover?.label?hover.label+' · ':'')+result.message+(locked?' · Enter confirma': ' · E añade punto; Enter confirma');
+  smartControls.querySelector<HTMLButtonElement>('#smartConfirm')!.disabled=waypoints.length<2||!evaluatePath(waypoints).valid;
+  smartControls.querySelector<HTMLButtonElement>('#smartUndo')!.disabled=!waypoints.length;
+  paintSmart(result.path,points.length<2?!!points[0]&&freeBeltPoint(points[0].position):result.valid);
+}
+function smartSelect(){
+  if(smartMode==='remove'){
+    const item=aimBuilt();if(!item)return;
+    if(marked.has(item))marked.delete(item);else marked.add(item);
+    smartMessage=marked.size+' seleccionados · Confirmar para desmontar';paintSmart();return;
+  }
+  if(waypoints.length>1&&waypoints.at(-1)?.label)return;
+  const a=aimAnchor();
+  if(!waypoints.length){if(!freeBeltPoint(a.position))return;waypoints=[a];}
+  else{
+    const result=evaluatePath([...waypoints,a]);
+    if(!result.valid){smartMessage=result.message;return;}
+    waypoints.push(a);
+  }
+  previewKey='';vibrate(25);updateSmart();
+}
+function confirmSmart(){
+  if(smartMode==='connect'){
+    const result=evaluatePath(waypoints);
+    if(!result.valid||!result.path||!conveyors.installPath(result.path,freeBeltPoint)){smartMessage=result.message;return;}
+    for(const b of result.path)renderBelt(b);
+    vibrate(45);
+  }else if(smartMode==='remove'){for(const item of marked){if('id'in item){const i=workshop.installed.indexOf(item);if(i<0)continue;const r=recipeFor(item);inventory[r.input]+=item.input+(item.remaining>0?r.amount:0);inventory[r.output]+=item.output;workshop.installed.splice(i,1);const g=machineGroups.get(item);if(g)scene.remove(g);machineGroups.delete(item);}else{const i=conveyors.belts.indexOf(item);if(i<0)continue;if(item.item)inventory[item.item]++;conveyors.belts.splice(i,1);const v=beltVisuals.get(item);if(v){scene.remove(v.group);v.group.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});(v.cargo.material as T.Material).dispose();}beltVisuals.delete(item);}}}endSmart();refresh();saveGame();}
 smartControls.querySelector<HTMLButtonElement>('#smartConfirm')!.onclick=confirmSmart;
 smartControls.querySelector<HTMLButtonElement>('#smartCancel')!.onclick=endSmart;
+function undoSmart(){waypoints.pop();previewKey='';updateSmart();}
+smartControls.querySelector<HTMLButtonElement>('#smartUndo')!.onclick=undoSmart;
 
 restoreGame();window.addEventListener('pagehide',()=>{if(active)saveGame();});
 let prev=performance.now();renderer.setAnimationLoop(()=>{const now=performance.now(),dt=Math.min((now-prev)/1000,.05);prev=now;animateEnvironment(now);updateFeedback(dt);updateSled(now);if(active){updateMachines(dt);production(dt);updateBelts(dt);saveClock+=dt;if(saveClock>=10){saveClock=0;saveGame();}}if(active&&workshop.tick(dt))refresh();if(active&&economy.tick(dt))refresh();for(const [m,g] of machineGroups){const rotor=g.getObjectByName('rotor');if(rotor&&m.remaining>0)rotor.rotation.z+=dt*8;}if(smartMode)updateSmart();if(placement){const p=site();ghost.position.set(p.x,.08,p.z);ghost.rotation.y=placement.rotation;(ghost.material as T.MeshBasicMaterial).color.set(validSite(p.x,p.z)?0x70cf93:0xe66352);}const status=document.querySelector('#jobStatus');if(status&&selectedMachine)status.textContent=selectedMachine.remaining>0?'Procesando · '+selectedMachine.remaining.toFixed(1)+' s':selectedMachine.output>=capacity(selectedMachine)?'Salida llena': 'Esperando materiales';if(active&&!menuOpen){camera.rotation.set(pitch,yaw,0);const x=(Number(keys.has('KeyD'))-Number(keys.has('KeyA')))+sx,z=(Number(keys.has('KeyS'))-Number(keys.has('KeyW')))+sy;const v=new T.Vector3(x,0,z);if(v.length()>1)v.normalize();v.applyAxisAngle(new T.Vector3(0,1,0),yaw);camera.position.addScaledVector(v,dt*5);camera.position.x=T.MathUtils.clamp(camera.position.x,-95,95);camera.position.z=T.MathUtils.clamp(camera.position.z,-95,95);camera.updateMatrixWorld();const o=target();const near=o?.userData.kind===tool?undefined:nearby();const st=near?.station;hint.textContent=smartMode?smartMessage:placement?'Elige terreno libre · E para colocar':near?.machine?'Entrada / salida · '+catalog.find(c=>c.id===near.machine!.id)!.name:st?(st.kind==='deposit'?'Depositar '+carried+' piedras (vacío: reubicar)':'Interactuar · '+st.name):o?(o.userData.kind===tool?'Recolectar '+materialNames[tool]:'Selecciona herramienta de '+materialNames[o.userData.kind as Resource]):'Cantera ← al suroeste de la expedición';document.querySelector('#action')!.textContent=smartMode?'Seleccionar':placement?'Colocar':near?'Usar':'Recoger';}renderer.render(scene,camera);});

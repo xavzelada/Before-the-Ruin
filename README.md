@@ -1,6 +1,6 @@
 # Before the Ruin
 
-Prototipo v0.11: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
+Prototipo v0.15.1: juego incremental en primera persona, inspirado en Centroamérica, con tecnología mecánica ficticia. Extrae materiales, instala maquinaria, automatiza la producción y construye una pirámide.
 
 ## Desarrollo local
 
@@ -25,9 +25,19 @@ El juego utiliza TypeScript, Three.js y Vite. Aún no hay lockfile versionado; l
 
 ## Bucle de juego
 
-Recolecta piedra en la cantera permanente y deposítala en el almacén. Recoge madera y fibras. Vende materiales en el mercado, adquiere máquinas en bancos especializados y colócalas en terreno libre. Las máquinas procesan recursos de forma independiente. Investiga tecnologías, adquiere y envía el trineo, instala maquinaria hidráulica y coloca bloques en el monumento. Los hitos guían el progreso inicial.
+Recolecta piedra en la cantera permanente y deposítala en el almacén. Recoge madera y fibras. Vende materiales en el mercado, adquiere máquinas en el menú de construcción y colócalas en terreno libre. Las máquinas procesan recursos de forma independiente. Investiga tecnologías, adquiere y envía el trineo, instala maquinaria hidráulica y coloca bloques en el monumento. Los hitos guían el progreso inicial.
 
 El juego está en español. El objetivo de la demo es una pirámide de 500 bloques. Las partidas se guardan localmente en el navegador; no se contempla producción offline.
+
+## Cintas por puntos (v0.15.1)
+
+1. Abre Q → Logística → Trazar cinta por puntos.
+2. Apunta a terreno libre o a la salida de la talladora, y pulsa E/clic (táctil: Seleccionar).
+3. Marca uno o más puntos del recorrido en el sentido del flujo. Los giros se redondean automáticamente. El último punto puede encajar en la entrada de la pulidora o en una cinta existente; también puedes dejarlo abierto.
+4. Confirma los puntos marcados con **Confirmar** (Enter en PC). Verde indica ruta válida; rojo, ruta bloqueada. Deshacer (Retroceso en PC) retira el último punto y Cancelar no instala nada.
+5. Deposita piedra en la talladora: las cintas conservan el material en tránsito y se detienen si la salida está bloqueada. Puedes prolongar extremos libres o desmontar tramos con X.
+
+Los tramos se dividen en piezas de hasta un metro, incluidas piezas de ajuste y curvas. Cada pieza mantiene el tiempo de tránsito de un segundo de la v0.15. Sandbox continúa sin coste; fuera de él, 5 monedas por pieza. Las cintas guardadas antes de esta versión mantienen su formato y comportamiento; las nuevas guardan sus extremos y curva opcional.
 
 ## Despliegue
 
