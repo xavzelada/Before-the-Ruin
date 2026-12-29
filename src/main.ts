@@ -342,7 +342,16 @@ function configurePost(q:string){
  post.composer.setPixelRatio(Math.min(renderer.getPixelRatio(),1.25));post.composer.setSize(innerWidth,innerHeight);
 }
 function applyIntroQuality(){const q=introQuality.value;atmosphericEffects.quality(q);tropicalForest.quality(q);animateEnvironment.quality(q);renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?1:q==='high'?2:1.5));renderer.shadowMap.enabled=q!=='low';sun.shadow.radius=q==='high'?4:2;rim.visible=q!=='low';sun.shadow.mapSize.set(q==='high'?2048:1024,q==='high'?2048:1024);sun.shadow.map?.dispose();sun.shadow.map=null;configurePost(q);try{localStorage.setItem('btr-quality',q);}catch{}}
-introQuality.onchange=applyIntroQuality;applyIntroQuality();
+const graphicsHUD=document.createElement('div');graphicsHUD.id='graphicsHUD';graphicsHUD.style.cssText='position:absolute;top:8px;right:8px;z-index:30;display:flex;align-items:center;gap:8px;padding:5px 8px;background:rgba(15,24,19,.82);color:white;border-radius:6px;font:12px system-ui;pointer-events:auto';
+graphicsHUD.innerHTML='<span>v0.20.10</span><label for="liveQuality">Gráficos</label><select id="liveQuality" aria-label="Calidad gráfica durante la partida"><option value="low">Baja</option><option value="medium">Media</option><option value="high">Alta</option></select>';
+app.append(graphicsHUD);
+const liveQuality=graphicsHUD.querySelector<HTMLSelectElement>('#liveQuality')!;
+liveQuality.value=introQuality.value;
+introQuality.onchange=()=>{liveQuality.value=introQuality.value;applyIntroQuality();};
+liveQuality.onchange=()=>{introQuality.value=liveQuality.value;applyIntroQuality();};
+graphicsHUD.addEventListener('pointerdown',e=>{e.stopPropagation();if(document.pointerLockElement)document.exitPointerLock();});
+graphicsHUD.addEventListener('click',e=>e.stopPropagation());
+applyIntroQuality();
 introMotion.onchange=()=>{try{localStorage.setItem('btr-motion',introMotion.checked?'on':'off');}catch{}};
 for(const [buttonId,panelId] of [['introSettings','introOptions'],['introHelp','introControls']]){const button=document.getElementById(buttonId)!;const panel=document.getElementById(panelId)!;button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));};}
 document.querySelector<HTMLButtonElement>('#start')!.onclick=()=>{active=true;keys.clear();sx=sy=0;app.classList.remove('intro-open');document.querySelector('#intro')!.classList.add('hidden');if(!touch)renderer.domElement.requestPointerLock();};
