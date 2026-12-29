@@ -27,10 +27,10 @@ export class ExperimentalPathTracing {
       stage = 'constructor';
       const tracer = new WebGLPathTracer(this.renderer);
       this.tracer = tracer;
-      tracer.renderScale = .35;
+      tracer.renderScale = 1;
       tracer.bounces = 2;
-      tracer.dynamicLowRes = true;
-      tracer.lowResScale = .5;
+      tracer.dynamicLowRes = false;
+      tracer.lowResScale = 1;
       scene.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
       stage = 'BVH/escena';
@@ -61,7 +61,7 @@ export class ExperimentalPathTracing {
       tracer.setScene(snapshot, camera);
       this.cameraMatrix.copy(camera.matrixWorld);
       this.projection.copy(camera.projectionMatrix);
-      this.status('PT · escena estática');
+      this.status('PT 100% · escena estática');
     } catch (error) {
       if (generation !== this.generation) return;
       const detail = this.diagnostic(stage, error);
