@@ -1,6 +1,7 @@
 import type { Belt } from './conveyor';
 
-export type Position = { x: number; z: number };
+export type Position = { x: number; z: number; y?:number };
+export const beltHeight=(b:Belt,t:number)=>(b.startHeight??0)+((b.endHeight??0)-(b.startHeight??0))*t;
 export type BeltPath = { start: Position; end: Position; control?: Position };
 export type Anchor = { position: Position; direction?: Position; label?: string; material?: string };
 export const distance = (a: Position, b: Position) => Math.hypot(a.x-b.x, a.z-b.z);
@@ -23,7 +24,7 @@ function curve(b: Belt): BeltPath {
 
 export function beltPoint(b: Belt,t: number): Position {
   const p=curve(b);
-  return p.control ? at(at(p.start,p.control,t),at(p.control,p.end,t),t) : at(p.start,p.end,t);
+  return {...(p.control ? at(at(p.start,p.control,t),at(p.control,p.end,t),t) : at(p.start,p.end,t)),y:beltHeight(b,t)};
 }
 
 /** Exact tangent, including at the ends of saved curved pieces. */
