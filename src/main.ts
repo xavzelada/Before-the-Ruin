@@ -341,7 +341,7 @@ function configurePost(q:string){
  }
  post.composer.setPixelRatio(Math.min(renderer.getPixelRatio(),1.25));post.composer.setSize(innerWidth,innerHeight);
 }
-function applyIntroQuality(){const q=introQuality.value;atmosphericEffects.quality(q);tropicalForest.quality(q);renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?1:q==='high'?2:1.5));renderer.shadowMap.enabled=q!=='low';sun.shadow.radius=q==='high'?4:2;rim.visible=q!=='low';sun.shadow.mapSize.set(q==='high'?2048:1024,q==='high'?2048:1024);sun.shadow.map?.dispose();sun.shadow.map=null;configurePost(q);try{localStorage.setItem('btr-quality',q);}catch{}}
+function applyIntroQuality(){const q=introQuality.value;atmosphericEffects.quality(q);tropicalForest.quality(q);animateEnvironment.quality(q);renderer.setPixelRatio(Math.min(devicePixelRatio,q==='low'?1:q==='high'?2:1.5));renderer.shadowMap.enabled=q!=='low';sun.shadow.radius=q==='high'?4:2;rim.visible=q!=='low';sun.shadow.mapSize.set(q==='high'?2048:1024,q==='high'?2048:1024);sun.shadow.map?.dispose();sun.shadow.map=null;configurePost(q);try{localStorage.setItem('btr-quality',q);}catch{}}
 introQuality.onchange=applyIntroQuality;applyIntroQuality();
 introMotion.onchange=()=>{try{localStorage.setItem('btr-motion',introMotion.checked?'on':'off');}catch{}};
 for(const [buttonId,panelId] of [['introSettings','introOptions'],['introHelp','introControls']]){const button=document.getElementById(buttonId)!;const panel=document.getElementById(panelId)!;button.onclick=()=>{panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));};}
