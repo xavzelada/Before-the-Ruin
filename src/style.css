@@ -62,3 +62,20 @@ button.selected,#constructionButton,#confirmBuild{background:var(--gold);color:v
 
 .junction-filter{display:grid;gap:6px;margin:12px 0;color:#ebd7b5;font-weight:600}
 .junction-filter select{width:100%;min-height:44px;border:1px solid #806346;border-radius:6px;background:#29231e;color:#f4e5ce;padding:8px 12px;font:inherit}
+
+/* Cinematic entry: keep the world visible and isolate gameplay controls. */
+#app.intro-open > :not(canvas):not(#intro){visibility:hidden;pointer-events:none}
+#intro{align-items:flex-start;justify-content:center;text-align:left;background:linear-gradient(90deg,rgba(13,22,17,.94),rgba(13,22,17,.62) 38%,transparent 78%),linear-gradient(0deg,#0d16175c,transparent 45%);padding:max(24px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-left));overflow:auto;touch-action:pan-y}
+#intro .intro-panel{width:min(420px,100%);display:grid;gap:18px;margin:auto 0;padding:clamp(12px,3vw,40px);color:#f3e5c7}
+#intro h1{font-size:clamp(44px,8vw,90px);line-height:.94;letter-spacing:-.035em;text-shadow:0 3px 30px #0007}
+#intro .intro-eyebrow{font-size:11px;letter-spacing:.22em;color:#d2b77d}
+#intro nav{display:grid;gap:6px;margin-top:12px}
+#intro nav button{min-height:44px;text-align:left;border:0;border-bottom:1px solid #e6d3a333;border-radius:0;background:transparent;color:#f3e5c7;font-weight:500;padding:12px 8px}
+#intro nav button:hover,#intro nav button:focus-visible{background:#c49a5533}
+#intro nav #start{background:#d1b276;color:#172019;padding:14px 16px;font-weight:650}
+#introOptions:not([hidden]){display:grid;gap:12px;padding:12px;background:#0d1617b3}
+#introOptions select{font:inherit;padding:8px;background:#1c2921;color:#f3e5c7;border:1px solid #d2b77d66}
+#intro small{color:#d2b77d;font-size:11px;letter-spacing:.12em}
+#intro [hidden]{display:none!important}
+@media(max-width:600px) and (orientation:portrait){#intro{justify-content:flex-end;background:linear-gradient(0deg,#0d1617f5 8%,#0d161799 45%,transparent 90%)}#intro .intro-panel{margin:0 0 max(12px,env(safe-area-inset-bottom));gap:12px}}
+@media(max-height:480px) and (orientation:landscape){#intro{justify-content:flex-start}#intro .intro-panel{padding:8px;gap:8px}#intro h1{font-size:42px}#intro nav{margin-top:0}}
