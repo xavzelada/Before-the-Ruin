@@ -10,7 +10,7 @@ export function directionalChunks(scene:T.Scene,size:number,make:(x:number,z:num
  const candidates:{x:number;z:number;key:string;distance:number;visible:boolean;priority:number}[]=[];
  for(let z=cz-radius;z<=cz+radius;z++)for(let x=cx-radius;x<=cx+radius;x++){
  const dx=(x+.5)*size-camera.position.x,dz=(z+.5)*size-camera.position.z,d=Math.hypot(dx,dz)/size;if(d>radius+.7)continue;
- box.min.set(x*size,-2,z*size);box.max.set((x+1)*size,24,(z+1)*size);
+ box.min.set(x*size,-2,z*size);box.max.set((x+1)*size,60,(z+1)*size);
  const visible=frustum.intersectsBox(box),ahead=(dx*direction.x+dz*direction.z)/Math.max(1,Math.hypot(dx,dz));
  if(!visible&&d>1.5&&ahead<-.15)continue;
  candidates.push({x,z,key:x+':'+z,distance:d,visible,priority:d+(visible?0:4)});
