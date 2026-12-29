@@ -1,9 +1,9 @@
 import type {Economy,Material} from './economy';
 import type {Research} from './research';
 export const machines=[
-{id:'wheel',name:'Waterwheel',cost:{plank:6,rope:2,cut:3}},
-{id:'transmission',name:'Transmission',cost:{plank:5,rope:2,cut:2}},
-{id:'extractor',name:'Stone extractor',cost:{plank:5,cut:8,rope:3}}
+{id:'wheel',name:'Rueda hidráulica',cost:{plank:6,rope:2,cut:3}},
+{id:'transmission',name:'Transmisión',cost:{plank:5,rope:2,cut:2}},
+{id:'extractor',name:'Extractor de piedra',cost:{plank:5,cut:8,rope:3}}
 ] as const;
 export class Automation{
  built=new Set<string>(); enabled=true; elapsed=0; produced=0;
@@ -15,3 +15,4 @@ export class Automation{
  get running(){return this.enabled&&this.connected>=8&&this.built.has('extractor');}
  tick(dt:number){if(!this.running)return false;this.elapsed+=dt;if(this.elapsed<2)return false;const cycles=Math.floor(this.elapsed/2);this.elapsed-=cycles*2;this.economy.inventory.stone+=cycles*3;this.produced+=cycles*3;return true;}
 }
+

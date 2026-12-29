@@ -1,12 +1,13 @@
 {
   "name": "before-the-ruin",
-  "version": "0.1.0",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "esbuild tests/workshop.test.ts --bundle --platform=node --outfile=node_modules/.cache/workshop-test.cjs && node node_modules/.cache/workshop-test.cjs"
   },
   "dependencies": {
     "three": "^0.180.0"
@@ -14,6 +15,7 @@
   "devDependencies": {
     "@types/three": "^0.180.0",
     "typescript": "^5.9.2",
-    "vite": "^7.1.0"
+    "vite": "^7.1.0",
+    "esbuild": "^0.28.2"
   }
 }
