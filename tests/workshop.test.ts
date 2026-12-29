@@ -51,3 +51,10 @@ assert.equal(dest.input,2);
 cw.tick(4);assert.equal(dest.output,1);
 assert.equal(saved.belts.filter(b=>b.item).length,0);
 console.log('Conveyor chain, persistence and backpressure OK');
+
+import {route} from '../src/routing';
+const direct=route({x:0,z:0},0,{x:4,z:0},0,()=>true);
+assert.equal(direct?.length,4);
+assert.equal(route({x:0,z:0},0,{x:4,z:0},0,()=>false),null);
+const corner=route({x:0,z:0},0,{x:2.5,z:-2.5},Math.PI/2,()=>true);
+assert.ok(corner?.some(b=>b.shape==='left'));
