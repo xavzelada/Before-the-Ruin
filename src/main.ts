@@ -448,7 +448,7 @@ function aimBuilt(){const groups=[...structureVisuals.values(),...machineGroups.
 function freeBeltPoint(p:Position,allowMonument=false){
   const {x,z}=p;
   return !inRiver(x,z,.6)&&x>-45.5&&x<39.5&&z>-32.5&&z<29.5&&!(x>-41&&x<1&&z>22)&&(allowMonument||(Math.abs(x)<=1.5&&z>=-10.8)||!(Math.abs(x)<11.5&&z>-33&&z<-10.5))
-    &&stations.every(s=>Math.hypot(s.x-x,s.z-z)>1.9)
+    &&stations.every(s=>s.warehouse?(Math.abs((x-s.x)*Math.cos(s.rotation)-(z-s.z)*Math.sin(s.rotation))>=1.23||Math.abs((x-s.x)*Math.sin(s.rotation)+(z-s.z)*Math.cos(s.rotation))>=1.23):Math.hypot(s.x-x,s.z-z)>1.9)
     &&!conveyors.junctions.some(j=>insideJunction(j,p))
     &&workshop.installed.every(m=>{
       const dx=x-m.x,dz=z-m.z,localX=dx*Math.cos(m.rotation)-dz*Math.sin(m.rotation),localZ=dx*Math.sin(m.rotation)+dz*Math.cos(m.rotation);
@@ -482,10 +482,11 @@ function aimAnchor():Anchor{
   const anchors=availableAnchors(!waypoints.length);
   // Aiming directly at the physical tray is authoritative, not the fallback
   // ray/ground crossing (which is often several metres away on mobile).
-  const target=r.intersectObjects([...machineGroups.values(),...[...junctionVisuals.values()].map(v=>v.group)],true)[0];
+  const target=r.intersectObjects([...machineGroups.values(),...[...junctionVisuals.values()].map(v=>v.group),...stations.filter(s=>s.warehouse&&s.group).map(s=>s.group!)],true)[0];
   if(target){
     let object:T.Object3D|null=target.object;
     while(object){
+      const storage=stations.find(s=>s.group===object&&s.warehouse);if(storage?.warehouse){const pos=warehousePort({...storage,warehouse:storage.warehouse},!waypoints.length);const anchor=anchors.find(a=>distance(a.position,pos)<.001);if(anchor&&distance(anchor.position,target.point)<1.65)return anchor;break;}
       const machine=[...machineGroups].find(([,g])=>g===object)?.[0];
       if(machine){
         const pos=beltAnchor(machine,waypoints.length?'input':'output');
