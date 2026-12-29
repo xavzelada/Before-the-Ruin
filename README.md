@@ -82,3 +82,7 @@ Construcción → Producción → Extractor de cantera. Colócalo en la franja l
 ## Path tracing experimental (v0.24)
 
 Selecciona Path tracing (experimental) en Gráficos durante la partida. La escena se captura al activar el modo; la cámara se actualiza en vivo y la acumulación se reinicia al moverse. Los cambios de geometría, vegetación y máquinas no se reflejan hasta desactivar y volver a activar el modo. Resolución inicial 35 %, dos rebotes. Si falla la inicialización o el render se vuelve a rasterización. No se guarda como calidad predeterminada. Dependencias, compilación, consumo de memoria, rendimiento y compatibilidad Safari/iPhone pendientes de validación; no se garantiza aceleración RT por hardware.
+
+## v0.25 — Producción física
+
+Transferencias visuales de carga personal a suelo y máquinas y viceversa; pilas de hasta 48 piezas con escala adicional según cantidad. Los efectos no alteran el inventario. Los mecanismos artesanales muestran piezas y movimiento durante el trabajo. El trineo de entrega muestra su carga; cestas y carros personales conservan su representación de inventario. Reubicar/girar desde el menú de máquina sin coste, excepto extractores y máquinas conectadas (desconectar antes). Las mejoras muestran detalles metálicos y paredes de almacén más altas. Sonido sintetizado breve al transferir o despachar, sin recursos externos. No se incluye física de cuerpos rígidos ni carga independiente de vehículos personales. Compilación, pruebas y validación móvil pendientes. Path tracing permanece experimental sin cambios.

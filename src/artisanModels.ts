@@ -25,4 +25,31 @@ export function transportModel(level:number){
 export function animateBench(model:ReturnType<typeof artisanBench>,kind:string|undefined,time:number,batch:boolean){model.blocks.children.forEach((b,i)=>b.visible=i===0||batch);model.polish.visible=kind==='polished';model.tool.visible=kind!=='polished';model.polish.position.z=-.15+(kind==='polished'?.18*Math.sin(time*8):0);model.tool.position.x=kind==='cut'&&batch?-.78+Math.floor(time*2)%4*.52:-.78;model.tool.rotation.x=kind==='polished'?0:kind?-.45+.65*Math.sin(time*9):0;model.tool.position.z=kind==='polished'?.1+.22*Math.sin(time*7):.1;model.tool.position.y=kind==='polished'?1.18:kind?1.27+.12*Math.abs(Math.sin(time*9)):1.27;}
 export function disposeArtisan(root:T.Group){root.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});root.removeFromParent();}
 
-export function updateTransportCargo(model:ReturnType<typeof transportModel>,level:number,stock:Record<Material,number>,capacity:number){for(const o of [...model.load.children]){if(o instanceof T.Mesh)o.geometry.dispose();o.removeFromParent();}const keys=(Object.keys(stock) as Material[]).filter(k=>stock[k]>0);const total=keys.reduce((n,k)=>n+stock[k],0);if(!total)return;const slots=Math.min(12,Math.max(keys.length,Math.ceil(12*total/capacity)));let left=slots;for(let j=0;j<keys.length;j++){const k=keys[j],n=j===keys.length-1?left:Math.min(left-(keys.length-j-1),Math.max(1,Math.round(slots*stock[k]/total)));for(let a=0;a<n;a++){const i=slots-left+a,small=level<=1,x=(i%2-.5)*(small?.18:.43),z=(Math.floor(i/2)%3-1)*(small?.15:.38),y=(small?.28:.46)+Math.floor(i/6)*.15;const m=k==='wood'||k==='plank'?wood:k==='fiber'||k==='rope'?fiber:stone;const geo=k==='rope'||k==='fiber'?new T.TorusGeometry(small?.075:.12,.035,6,12):k==='wood'?new T.CylinderGeometry(.075,.09,small?.22:.42,7):new T.BoxGeometry(small?.16:.34,k==='plank'?.065:.14,small?.14:.27);const p=piece(model.load,geo,m,x,y,z);if(k==='rope'||k==='fiber'||k==='wood')p.rotation.x=Math.PI/2;if(k==='stone')p.rotation.y=i*.31;}left-=n;}}
+// One visible piece per unit. Compress spacing for large inventories rather than
+// substituting generic boxes or hiding units.
+const cutStone=new T.MeshStandardMaterial({color:0xd6c9ae,roughness:.8});
+const polishedStone=new T.MeshStandardMaterial({color:0xe5dbc5,roughness:.32});
+export function materialPiece(kind:Material){
+ const g=new T.Group();
+ if(kind==='stone'){const p=piece(g,new T.DodecahedronGeometry(.19,0),stone,0,.13,0);p.scale.set(1,.7,.85);}
+ else if(kind==='cut'||kind==='polished')box(g,.34,.19,.29,0,.095,0,kind==='cut'?cutStone:polishedStone);
+ else if(kind==='wood'){piece(g,new T.CylinderGeometry(.085,.10,.43,9),wood,0,.10,0).rotation.z=Math.PI/2;}
+ else if(kind==='plank')box(g,.44,.065,.23,0,.035,0,wood);
+ else if(kind==='rope')piece(g,new T.TorusGeometry(.13,.035,6,16),fiber,0,.04,0).rotation.x=Math.PI/2;
+ else for(let i=0;i<5;i++){const p=piece(g,new T.CylinderGeometry(.013,.019,.34,5),fiber,(i-2)*.035,.035,0);p.rotation.x=Math.PI/2;p.rotation.z=(i-2)*.09;}
+ return g;
+}
+export function fillVerticalStack(root:T.Group,stock:Partial<Record<Material,number>>,maxHeight=1.65,base=0){
+ for(const child of [...root.children])disposeArtisan(child as T.Group);
+ const keys=(Object.keys(stock) as Material[]).filter(k=>(stock[k]??0)>0);
+ const total=keys.reduce((n,k)=>n+(stock[k]??0),0);
+ if(!total)return;
+ const step=Math.min(.19,maxHeight/total),scale=Math.min(1,Math.max(.08,step/.19));
+ let i=0;
+ for(const k of keys)for(let n=0;n<(stock[k]??0);n++){
+   const p=materialPiece(k);p.position.set(0,base+i*step,0);p.scale.set(1,scale,1);p.rotation.y=i*.27;root.add(p);i++;
+ }
+}
+export function updateTransportCargo(model:ReturnType<typeof transportModel>,level:number,stock:Record<Material,number>,capacity:number){
+ fillVerticalStack(model.load,stock,Math.min(2.4,.9+Math.log2(Math.max(1,capacity/8))*.22),level===0?0:level===1?.12:.43);
+}
