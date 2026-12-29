@@ -18,7 +18,16 @@ export class Monument{
  private details=new T.Group();
  private ceremonial=new T.Group();
  private ceremonialLevel=0;
- private updateCeremonial(){let level=0;while(level<11&&this.positions.every((p,i)=>p.y>=level+1||this.built.has(i)))level++;if(level===this.ceremonialLevel)return;this.ceremonialLevel=level;for(const o of [...this.ceremonial.children]){this.ceremonial.remove(o);if(o instanceof T.Mesh)o.geometry.dispose();}this.stairSteps=[];const add=(x:number,y:number,z:number,w:number,h:number,d:number,red=false)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),red?this.pigmentMaterial:this.detailMaterial);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;this.ceremonial.add(m);};for(let k=1;k<=level*4;k++){const top=k*.25,z=-15.9-k*.48;add(0,top/2,z,2,top,.48);for(const x of [-.5,.5])this.stairSteps.push({x,z,top});}if(level===11){const y=11;add(0,y+.12,-22,2.8,.24,2.6);for(const x of [-1.2,1.2])add(x,y+1.1,-22,.35,2.2,2.5);add(0,y+1.1,-23.1,2.4,2.2,.3);add(0,y+2.3,-22,3,.3,2.8,true);add(0,y+2.55,-22,2.6,.2,2.4);}}
+ private ceremonialSolids:{x:number;z:number;w:number;d:number;bottom:number;top:number}[]=[];
+ private updateCeremonial(){let level=0;while(level<11&&this.positions.every((p,i)=>p.y>=level+1||this.built.has(i)))level++;if(level===this.ceremonialLevel)return;this.ceremonialLevel=level;for(const o of [...this.ceremonial.children]){this.ceremonial.remove(o);if(o instanceof T.Mesh)o.geometry.dispose();}this.stairSteps=[];this.ceremonialSolids=[];const add=(x:number,y:number,z:number,w:number,h:number,d:number,red=false,solid=true)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),red?this.pigmentMaterial:this.detailMaterial);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;this.ceremonial.add(m);if(solid)this.ceremonialSolids.push({x,z,w,d,bottom:y-h/2,top:y+h/2});};
+ if(!level)return;
+ add(0,.05,-9,12,.1,6);for(const x of [-4,4]){add(x,.35,-10,1.8,.5,1.8);add(x,.68,-10,1.4,.16,1.4,true);}
+ const edge=Math.max(...this.positions.filter(p=>Math.floor(p.y)===level-1).map(p=>p.z))+.5;
+ const run=.36, start=-6.16;
+ for(let k=1;k<=level*4;k++){const top=k*.25,z=start-k*run;add(0,top/2,z,2,top,run);for(const x of [-1.12,1.12])add(x,(top+.18)/2,z,.24,top+.18,run,true);}
+ const end=start-level*4*run-run/2;if(end>edge)add(0,level-.125,(end+edge)/2,2,.25,end-edge);
+ if(level===11){const y=11;add(0,y+.125,-22,3.4,.25,3.4);for(const x of [-1.4,1.4])add(x,y+1.4,-22,.3,2.3,2.8);add(0,y+1.4,-23.25,2.5,2.3,.3);for(const x of [-.85,.85])add(x,y+1.4,-20.7,.32,2.3,.32);add(0,y+2.7,-22,3.5,.3,3.3,true);add(0,y+2.95,-22,3,.2,2.8);add(0,y+.55,-22.8,1,.6,.6);for(const x of [-1.1,1.1])add(x,y+2.35,-20.45,.45,.25,.12,true);}
+ }
 
  private detailMaterial=new T.MeshStandardMaterial({color:0xd9c6a4,roughness:.92});
  private pigmentMaterial=new T.MeshStandardMaterial({color:0x9b4934,roughness:.95});
@@ -36,8 +45,8 @@ export class Monument{
  private updateBlueprint(){const p=this.next;this.blueprint.visible=this.blueprintEnabled&&!!p;if(p)this.blueprint.position.copy(p);this.levelPlan.visible=this.blueprintEnabled&&!!p;let n=0;const m=new T.Matrix4();if(p)for(let i=0;i<DEMO_BLOCKS;i++){if(this.built.has(i)||this.positions[i].y!==p.y||!this.supported(i))continue;const q=this.positions[i];this.levelPlan.setMatrixAt(n++,m.makeTranslation(q.x,q.y,q.z));}this.levelPlan.count=n;this.levelPlan.instanceMatrix.needsUpdate=true;}
  canPlace(position:T.Vector3){const p=this.next;return !!p&&position.distanceTo(p)<=4&&Math.abs(position.y-1.7-(p.y-.5))<=1.5;}
 
- surface(x:number,z:number,feet:number){let h=0;for(const s of this.stairSteps)if(Math.abs(x-s.x)<=.5&&Math.abs(z-s.z)<=.245&&s.top<=feet+.35)h=Math.max(h,s.top);for(const i of this.built){const p=this.positions[i];if(Math.abs(x-p.x)<=.51&&Math.abs(z-p.z)<=.51&&p.y+.5<=feet+.35)h=Math.max(h,p.y+.5);}return h;}
- blocked(x:number,z:number,feet:number){for(const s of this.stairSteps)if(Math.abs(x-s.x)<.5&&Math.abs(z-s.z)<.245&&s.top>feet+.35&&s.top-1<feet+1.55)return true;for(const i of this.built){const p=this.positions[i];if(Math.abs(x-p.x)<.51&&Math.abs(z-p.z)<.51&&p.y+.5>feet+.35&&p.y-.5<feet+1.55)return true;}return false;}
+ surface(x:number,z:number,feet:number){let h=0;for(const s of this.ceremonialSolids)if(Math.abs(x-s.x)<=s.w/2+.01&&Math.abs(z-s.z)<=s.d/2+.01&&s.top<=feet+.35)h=Math.max(h,s.top);for(const s of this.stairSteps)if(Math.abs(x-s.x)<=.5&&Math.abs(z-s.z)<=.245&&s.top<=feet+.35)h=Math.max(h,s.top);for(const i of this.built){const p=this.positions[i];if(Math.abs(x-p.x)<=.51&&Math.abs(z-p.z)<=.51&&p.y+.5<=feet+.35)h=Math.max(h,p.y+.5);}return h;}
+ blocked(x:number,z:number,feet:number){for(const s of this.ceremonialSolids)if(Math.abs(x-s.x)<s.w/2&&Math.abs(z-s.z)<s.d/2&&s.top>feet+.35&&s.bottom<feet+1.55)return true;for(const s of this.stairSteps)if(Math.abs(x-s.x)<.5&&Math.abs(z-s.z)<.245&&s.top>feet+.35&&s.top-1<feet+1.55)return true;for(const i of this.built){const p=this.positions[i];if(Math.abs(x-p.x)<.51&&Math.abs(z-p.z)<.51&&p.y+.5>feet+.35&&p.y-.5<feet+1.55)return true;}return false;}
  topAt(x:number,z:number){let h=0;for(const i of this.built){const p=this.positions[i];if(Math.abs(x-p.x)<=.55&&Math.abs(z-p.z)<=.55)h=Math.max(h,p.y+.5);}return h;}
  anchors(){return [...this.built].filter(i=>this.roles[i]==='wall'||this.roles[i]==='stair'||this.roles[i]==='terrace').map(i=>this.positions[i]);}
  restore(indices:unknown,n:number){if(Array.isArray(indices)){for(const i of indices)if(Number.isInteger(i)&&i>=0&&i<DEMO_BLOCKS&&!this.built.has(i))this.insert(i);this.updateCeremonial();this.updateBlueprint();}else this.add(n);}
