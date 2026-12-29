@@ -12,6 +12,6 @@ export function worldTerrain(scene:T.Scene){
  for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+x+100)/200,1-(p.getZ(i)+z+100)/200);
  const m=new T.Mesh(g,material);m.position.set(x,0,z);m.receiveShadow=true;group.add(m);
  return {object:group,dispose(){g.dispose();}};
- },64);
+ },64,{minY:-.1,maxY:.1});
  return {update(now:number,camera:T.Camera){stream.update(now,camera,5,3);},get loaded(){return stream.loaded;},get visible(){return stream.visible;}};
 }
