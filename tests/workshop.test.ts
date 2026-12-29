@@ -214,3 +214,161 @@ for(let i=0;i<600;i++)loadedChain.tick(.05);
 assert.equal(chainDest.input,3);
 assert.equal(loadedChain.belts.filter(b=>b.item).length,0);
 console.log('Curved cutter -> rotated polisher: fractional ticks, backpressure and reload OK');
+
+// v0.15.4: processor art remains a pure view of existing machine state.
+import {createProcessorModel,updateProcessorModel,createHydraulicWheel,createTransmissionModel,createExtractorModel} from '../src/machine-visuals';
+import {catalog} from '../src/workshop';
+const visualEconomy=new Economy(true),visualWorkshop=new Workshop(visualEconomy);
+for(const def of catalog)assert.ok(visualWorkshop.buy(def.id,0,0,0));
+const movingParts={cutter:'ram',polisher:'plate',saw:'blade',braider:'table'} as const;
+const reports=[];
+for(const machine of visualWorkshop.installed){
+  const old=JSON.stringify(machine);
+  const a=createProcessorModel(machine),b=createProcessorModel(machine);
+  const bounds=new Three.Box3().setFromObject(a);
+  assert.ok(bounds.min.x>=-1.53&&bounds.max.x<=1.53);
+  assert.ok(bounds.min.z>=-.86&&bounds.max.z<=.86);
+  assert.ok(bounds.min.y>=-.001&&bounds.max.y<2.05);
+  for(const side of ['input','output'] as const){
+    const p=a.getObjectByName(side+'-port')!;
+    assert.equal(p.position.x,port(machine,side).x);
+    assert.equal(p.position.z,port(machine,side).z);
+  }
+  let meshes=0,triangles=0;
+  a.traverse(o=>{
+    assert.ok(!(o instanceof Three.Sprite));
+    if(o instanceof Three.Mesh){
+      meshes++;
+      triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
+      assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite));
+    }
+  });
+  reports.push({machine:machine.id,meshes,triangles});
+  assert.ok(meshes<55,'Bounded draw calls per machine');
+  assert.ok(triangles<30000,'Bounded geometry per machine');
+  assert.equal(a.getObjectByName('input-0')?.visible,false);
+  assert.equal(JSON.stringify(machine),old);
+  const original=a.getObjectByName(movingParts[machine.id])!;
+  const other=b.getObjectByName(movingParts[machine.id])!;
+  const read=(o:Three.Object3D)=>[...o.position.toArray(),...o.rotation.toArray()];
+  const initial=read(original);
+  machine.input=capacity(machine);machine.output=1;machine.remaining=1;
+  updateProcessorModel(a,machine,.1);
+  assert.notDeepEqual(read(original),initial);
+  assert.deepEqual(read(other),initial,'Cloned models animate independently');
+  assert.equal(a.getObjectByName('input-2')?.visible,true);
+  assert.equal(a.getObjectByName('output-0')?.visible,true);
+  machine.output=capacity(machine);
+  const paused=read(original);
+  updateProcessorModel(a,machine,.1);
+  assert.deepEqual(read(original),paused,'Full output stops motion');
+  const saved=JSON.stringify(machine);
+  updateProcessorModel(a,machine,.1);
+  assert.equal(JSON.stringify(machine),saved,'Visual updates never mutate save state');
+}
+const fixedWheel=createHydraulicWheel(),fixedShaft=createTransmissionModel(Math.hypot(56,17.8)),fixedExtractor=createExtractorModel();
+assert.ok(fixedWheel.root.children.includes(fixedWheel.rotor));
+assert.ok(fixedShaft.root.children.includes(fixedShaft.shaft));
+assert.ok(fixedExtractor.root.children.includes(fixedExtractor.piston));
+console.log('v0.15.4: model envelope, ports, materials, no sprites, independent motion and unchanged saves OK',reports);
+
+// v0.15.5: metre grid, physical discharge, tile pickup and upstream pause.
+import {beltAnchor,outputTile,inputTile,snapGrid,EJECT_SECONDS} from '../src/workshop';
+import {matchesMachine,outputLanding,landingProgress} from '../src/conveyor';
+import {createCargoModel} from '../src/machine-visuals';
+const gridEconomy=new Economy(true),gridWorkshop=new Workshop(gridEconomy);
+gridWorkshop.buy('cutter',0,0,0);
+const [producer]=gridWorkshop.installed;
+assert.deepEqual(snapGrid({x:2.48,z:-3.6}),{x:2,z:-4});
+assert.deepEqual(beltAnchor(producer,'output'),{x:1.5,z:0});
+assert.deepEqual(outputTile(producer),{x:2,z:0});
+const gridBelts=new Conveyors(gridEconomy,gridWorkshop);
+producer.output=3;
+gridBelts.tick(EJECT_SECONDS/2);
+assert.equal(producer.landed,0);assert.equal(producer.ejectProgress,.5);
+const persisted=JSON.parse(JSON.stringify(producer));
+const savedGrid=new Workshop(gridEconomy);
+const savedProducer=savedGrid.restore(persisted)!;
+assert.deepEqual(savedProducer,persisted);
+const restoredGrid=new Conveyors(gridEconomy,savedGrid);
+restoredGrid.tick(EJECT_SECONDS/2);
+assert.equal(savedProducer.landed,1);
+assert.equal(savedProducer.output,3,'Landing never creates or destroys output');
+restoredGrid.tick(2);
+assert.equal(savedProducer.landed,3);
+assert.equal(savedGrid.collect(savedProducer),3);
+assert.equal(savedProducer.landed,0);assert.equal(savedProducer.ejectProgress,null);
+assert.equal(gridEconomy.inventory.cut,3);
+const oldProcessor=gridWorkshop.restore({id:'saw',x:9,z:9,rotation:0,remaining:0,output:2})!;
+assert.equal(oldProcessor.landed,0);assert.equal(oldProcessor.ejectProgress,null);
+
+// Free belt through the next cell, not snapped to the machine tray.
+const across=buildPath([{position:{x:2,z:-1}},{position:{x:2,z:1}}])!;
+assert.ok(gridBelts.installPath(across,()=>true));
+assert.ok(gridBelts.sourceBelt(producer));
+gridBelts.tick(.5);
+assert.ok(gridBelts.belts.some(b=>b.item==='cut'));
+assert.ok(distance(outputLanding(producer,gridBelts.sourceBelt(producer)),outputTile(producer))<.06);
+assert.ok(producer.output+gridBelts.belts.filter(b=>b.item==='cut').length===3);
+
+// New anchors and the exact one-metre straight grid segments.
+const alignedE=new Economy(true),alignedW=new Workshop(alignedE);
+alignedW.buy('cutter',0,0,0);alignedW.buy('polisher',7,0,0);
+const [upstream,receiver]=alignedW.installed;
+const aligned=new Conveyors(alignedE,alignedW);
+const gridRoute=buildPath([
+  {position:beltAnchor(upstream,'output'),direction:{x:1,z:0}},
+  {position:beltAnchor(receiver,'input'),direction:{x:1,z:0}}
+])!;
+assert.equal(gridRoute.length,4);
+assert.ok(gridRoute.every(b=>Math.abs(beltLength(b)-1)<.00001));
+assert.ok(matchesMachine(gridRoute[0],upstream,'output'));
+assert.ok(matchesMachine(gridRoute.at(-1)!,receiver,'input'));
+assert.ok(Math.abs(landingProgress(upstream,gridRoute[0])-.5)<.01);
+assert.ok(aligned.installPath(gridRoute,()=>true));
+upstream.input=10;alignedW.tick(.5);
+const remaining=upstream.remaining,initialInput=upstream.input;
+receiver.input=capacity(receiver);aligned.tick(.05);
+assert.ok(aligned.blocked.has(upstream));
+assert.equal(aligned.blockedReason.get(upstream),'Receptor lleno');
+alignedW.tick(10,aligned.blocked);
+assert.equal(upstream.remaining,remaining);
+assert.equal(upstream.input,initialInput);
+assert.equal(upstream.output,0);
+receiver.input=0;aligned.tick(.05);
+assert.ok(!aligned.blocked.has(upstream));
+alignedW.tick(remaining,aligned.blocked);
+assert.equal(upstream.output,1);
+for(let i=0;i<120;i++)aligned.tick(.05);
+assert.equal(receiver.input,1);
+assert.equal(upstream.output,0);
+
+// Direct hand-off through a shared output/input tile with no belt.
+const directE=new Economy(true),directW=new Workshop(directE);
+directW.buy('cutter',0,0,0);directW.buy('polisher',4,0,0);
+const [directSource,directSink]=directW.installed;
+const directLine=new Conveyors(directE,directW);
+assert.deepEqual(outputTile(directSource),inputTile(directSink));
+directSource.input=2;directSink.input=capacity(directSink);
+directLine.tick(.05);assert.ok(directLine.blocked.has(directSource));
+directW.tick(2,directLine.blocked);assert.equal(directSource.input,2);
+directSink.input=0;directLine.tick(.05);directW.tick(2,directLine.blocked);
+directLine.tick(EJECT_SECONDS);assert.equal(directSink.input,1);
+assert.equal(directLine.arrivals[0]?.machine,directSink);assert.equal(directLine.arrivals[0]?.fromBelt,false);
+assert.equal(directSource.output,0);
+for(const kind of ['stone','wood','fiber','cut','polished','plank','rope'] as const){
+  const prop=createCargoModel(kind),bounds=new Three.Box3().setFromObject(prop);
+  assert.ok(Math.abs(bounds.min.y)<.00001&&bounds.max.y>0);
+  assert.ok(bounds.max.x-bounds.min.x<.6&&bounds.max.z-bounds.min.z<.6);
+}
+console.log('v0.15.5: metric grid, ejection persistence, loose tile pickup, direct hand-off and upstream pause/resume OK');
+
+const pileE=new Economy(true),pileW=new Workshop(pileE);
+pileW.buy('cutter',0,0,0);
+const [pileMachine]=pileW.installed,pileBelts=new Conveyors(pileE,pileW);
+pileMachine.output=capacity(pileMachine);pileMachine.input=4;
+pileBelts.tick(EJECT_SECONDS*capacity(pileMachine)+.01);
+assert.equal(pileMachine.landed,capacity(pileMachine));
+pileW.tick(10,pileBelts.blocked);assert.equal(pileMachine.input,4);
+assert.equal(pileW.collect(pileMachine),capacity(pileMachine));
+pileW.tick(2,pileBelts.blocked);assert.equal(pileMachine.output,1);
