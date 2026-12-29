@@ -31,7 +31,7 @@ export function outputTile(m:Pose){return offset(m,MACHINE_WIDTH/2+GRID_METERS/2
 export function snapGrid(p:{x:number;z:number}){return {x:Math.round(p.x/GRID_METERS)*GRID_METERS,z:Math.round(p.z/GRID_METERS)*GRID_METERS};}
 export const EJECT_SECONDS=.38;
 // The clear southern service strip borders the permanent quarry face.
-export function quarrySite(x:number,z:number){return Number.isInteger(x)&&Number.isInteger(z)&&x>=-35&&x<=-24&&z===20;}
+export function quarrySite(x:number,z:number){return Number.isInteger(x)&&Number.isInteger(z)&&x>=-39&&x<=-3&&z===20;}
 export function hasInput(m:Pick<InstalledMachine,'id'>){return m.id!=='extractor';}
 
 
