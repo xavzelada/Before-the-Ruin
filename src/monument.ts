@@ -6,8 +6,8 @@ export class Monument{
  get placed(){return [...this.built];}
  private supports:number[][]=[];
  private supported(i:number){return this.supports[i].every(j=>this.built.has(j));}
- private get nextIndex(){return this.selected>=0&&!this.built.has(this.selected)&&this.supported(this.selected)?this.selected:this.positions.findIndex((_,i)=>!this.built.has(i)&&this.supported(i));}
- select(position:T.Vector3){const candidates=this.positions.map((p,i)=>({p,i})).filter(({p,i})=>!this.built.has(i)&&this.supported(i)&&position.distanceTo(p)<=4&&Math.abs(position.y-1.7-(p.y-.5))<=1.5).sort((a,b)=>a.p.distanceToSquared(position)-b.p.distanceToSquared(position));const next=candidates[0]?.i??-1;if(next!==this.selected){this.selected=next;this.updateBlueprint();}}
+ private get nextIndex(){return this.selected>=0&&!this.built.has(this.selected)&&!this.reservations.has(this.selected)&&this.supported(this.selected)?this.selected:this.positions.findIndex((_,i)=>!this.built.has(i)&&!this.reservations.has(i)&&this.supported(i));}
+ select(position:T.Vector3){const candidates=this.positions.map((p,i)=>({p,i})).filter(({p,i})=>!this.built.has(i)&&!this.reservations.has(i)&&this.supported(i)&&position.distanceTo(p)<=4&&Math.abs(position.y-1.7-(p.y-.5))<=1.5).sort((a,b)=>a.p.distanceToSquared(position)-b.p.distanceToSquared(position));const next=candidates[0]?.i??-1;if(next!==this.selected){this.selected=next;this.updateBlueprint();}}
  readonly mesh:T.InstancedMesh; private positions:T.Vector3[]=[];
  private roles:('foundation'|'wall'|'fill'|'terrace'|'stair')[]=[];
  readonly blueprint:T.Mesh;
@@ -44,6 +44,13 @@ export class Monument{
  private blueprintEnabled=false;
  constructor(scene:T.Scene){for(const [width,layers] of [[10,2],[9,2],[7,2],[5,1],[3,1],[2,1],[1,2]]){for(let l=0;l<layers;l++){const height=this.layer++;for(let x=0;x<width;x++)for(let z=0;z<width;z++){this.positions.push(new T.Vector3(x-(width-1)/2,height+.5,z-(width-1)/2-22));this.roles.push(height===0?'foundation':z===width-1&&Math.abs(x-(width-1)/2)<=1?'stair':x===0||z===0||x===width-1||z===width-1?'wall':l===layers-1?'terrace':'fill');}}}this.supports=this.positions.map(p=>this.positions.flatMap((q,j)=>q.y===p.y-1&&Math.abs(q.x-p.x)<.99&&Math.abs(q.z-p.z)<.99?[j]:[]));this.mesh=new T.InstancedMesh(new T.BoxGeometry(.98,.98,.98),new T.MeshStandardMaterial({color:0xffffff,roughness:.85,map:this.stoneMap,bumpMap:this.stoneMap,bumpScale:.045}),DEMO_BLOCKS);this.mesh.count=0;this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.mesh.frustumCulled=false;scene.add(this.mesh);scene.add(this.stairs);scene.add(this.details);scene.add(this.ceremonial);this.blueprint=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0x65d6bc,transparent:true,opacity:.38,depthWrite:false}));this.blueprint.visible=false;scene.add(this.blueprint);this.levelPlan=new T.InstancedMesh(new T.BoxGeometry(.97,.97,.97),new T.MeshBasicMaterial({color:0x65d6bc,transparent:true,opacity:.12,depthWrite:false,wireframe:true}),100);this.levelPlan.count=0;this.levelPlan.visible=false;this.levelPlan.frustumCulled=false;scene.add(this.levelPlan);}
  private layer=0;
+ private reservations=new Set<number>();
+ get constructionLevel(){return this.positions.find(p=>p.y===this.positions.find((_,i)=>!this.built.has(i))?.y)?.y??10.5;}
+ reserve(x:number,z:number,radius:number,stock:{stone:number;cut:number;polished:number}){const y=this.constructionLevel;const i=this.positions.findIndex((p,i)=>p.y===y&&!this.built.has(i)&&!this.reservations.has(i)&&this.supported(i)&&Math.hypot(p.x-x,p.z-z)<=radius&&stock[this.materialAt(i)]>=this.costAt(i));if(i<0)return null;this.reservations.add(i);return {i,position:this.positions[i].clone(),material:this.materialAt(i),cost:this.costAt(i)};}
+ private materialAt(i:number):'stone'|'cut'|'polished'{const r=this.roles[i];return r==='foundation'||r==='fill'?'stone':r==='terrace'?'polished':'cut';}
+ private costAt(i:number){return ['wall','stair','terrace'].includes(this.roles[i])?2:1;}
+ finishReserved(i:number){if(!this.reservations.delete(i)||this.built.has(i)||!this.supported(i))return false;this.insert(i);this.updateCeremonial();this.updateBlueprint();return true;}
+
  get nextRole(){return this.roles[this.nextIndex];}
  get next(){return this.positions[this.nextIndex];}
  get stage(){return this.count>=DEMO_BLOCKS?'Completo':this.count<100?'Cimientos':this.count<200?'Base':this.count<362?'Terrazas':'Cuerpo superior';}
