@@ -246,11 +246,13 @@ function template(machine:InstalledMachine){
     const x=side==='input'?-.70:.70;
     // Small off-axis buffer symbols don't occupy the conveyor opening.
     box(g,endwood,x,.835,-.58,.40,.045,.28,.009);
-    for(let i=0;i<3;i++){
+    for(let i=0;i<8;i++){
       const token=group(g,side+'-'+i);
-      sample(token,recipe[side],x+(i%2-.5)*.15,-.56+Math.floor(i/2)*.12);
+      sample(token,recipe[side],x+(i%2-.5)*.15,-.56+Math.floor(i/2)%2*.12);token.position.y=Math.floor(i/4)*.15;
     }
   }
+  if(machine.id==='handcutter'||machine.id==='batchcutter'||machine.id==='handpolisher'){const work=group(g,'workpiece');for(const x of machine.id==='batchcutter'?[-.42,.42]:[0])for(const z of machine.id==='batchcutter'?[-.36,.36]:[0])box(work,recipe.input==='stone'?stone:cut,x,1.04,z,.24,.12,.24);}
+  for(let i=0;i<4;i++){const upgrade=group(g,'upgrade-'+i);box(upgrade,bronze,-.82+i*.54,.64,.83,.22,.12,.08);}
   batch(g);templates.set(machine.id,g);return g;
 }
 type VisualState={moving:Map<string,T.Object3D>;input:T.Object3D[];output:T.Object3D[];phase:number};
@@ -259,7 +261,7 @@ export function createProcessorModel(machine:InstalledMachine):T.Group{
   const g=template(machine).clone(true);
   const moving=new Map<string,T.Object3D>();
   g.traverse(o=>{if(o.name)moving.set(o.name,o);});
-  const state={moving,input:[0,1,2].map(i=>moving.get('input-'+i)!),output:[0,1,2].map(i=>moving.get('output-'+i)!),phase:0};
+  const state={moving,input:Array.from({length:8},(_,i)=>i).map(i=>moving.get('input-'+i)!),output:Array.from({length:8},(_,i)=>i).map(i=>moving.get('output-'+i)!),phase:0};
   states.set(g,state);updateProcessorModel(g,machine,0,false);return g;
 }
 export function updateProcessorModel(g:T.Group,machine:InstalledMachine,dt:number,active=true){
@@ -267,9 +269,10 @@ export function updateProcessorModel(g:T.Group,machine:InstalledMachine,dt:numbe
   const cap=capacity(machine);
   for(const side of ['input','output'] as const){
     const amount=side==='output'?Math.max(0,machine.output-machine.landed-(machine.ejectProgress===null?0:1)):machine.input;
-    const level=Math.ceil(amount/cap*3);
+    const level=Math.min(amount,Math.ceil(amount/cap*8));
     state[side].forEach((o,i)=>o.visible=i<level);
   }
+  for(let i=0;i<4;i++){const badge=state.moving.get('upgrade-'+i);if(badge)badge.visible=i<Math.max(machine.storageLevel,machine.speedLevel);}
   const work=state.moving.get('workpiece');if(work)work.visible=machine.remaining>0;
   if(!active||machine.remaining<=0||machine.output>=cap)return;
   const delta=dt*(1+machine.speedLevel*.25);
@@ -279,6 +282,8 @@ export function updateProcessorModel(g:T.Group,machine:InstalledMachine,dt:numbe
     const o=state.moving.get(name);if(o)o.rotation[axis]+=delta*speed;
   };
   switch(machine.id){
+    case 'handcutter':case 'batchcutter':{const ram=state.moving.get('ram');if(ram)ram.position.y=(machine.id==='handcutter'?1.2:1.25)-.12*(1-Math.cos(a));break;}
+    case 'handpolisher':rotate('plate','y',3);break;
     case 'cutter': {
       const ram=state.moving.get('ram');if(ram)ram.position.y=1.70-.105*(1-Math.cos(a));
       rotate('drive','z',4);rotate('cam','z',5);break;
