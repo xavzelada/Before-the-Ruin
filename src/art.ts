@@ -17,6 +17,7 @@ export function decorate(scene:T.Scene){const n=128,normalData=new Uint8Array(n*
  water.rotation.x=-Math.PI/2;water.position.set(-50,.045,0);
  // Keep the reflection subtle at normal viewing angles, stronger at grazing angles.
  water.material.fragmentShader=water.material.fragmentShader.replace('float rf0 = 0.3;', 'float rf0 = 0.025;').replace('pow( ( 1.0 - theta ), 5.0 )','pow( ( 1.0 - theta ), 5.0 ) * 0.65');
+ water.material.fragmentShader=water.material.fragmentShader.replace('#include <tonemapping_fragment>',`float center=-50.0+2.2*sin(worldPosition.z*.055)+1.1*sin(worldPosition.z*.12);float edge=abs(worldPosition.x-center);float shallow=smoothstep(2.5,4.5,edge);float wave=sin(worldPosition.z*7.0+time*3.0)+sin(worldPosition.x*13.0-worldPosition.z*4.0-time*2.0);float foam=smoothstep(.65,1.6,wave)*smoothstep(3.8,4.5,edge);gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.22,.35,.24),shallow*.24)+vec3(.12,.15,.10)*foam;\n#include <tonemapping_fragment>`);
  scene.add(water);
  const fallback=new T.Mesh(riverGeometry,new T.MeshStandardMaterial({color:0x285c43,roughness:.48,metalness:0,normalMap:normals,normalScale:new T.Vector2(.35,.35)}));
  fallback.rotation.x=-Math.PI/2;fallback.position.set(-50,.045,0);scene.add(fallback);
@@ -67,7 +68,7 @@ export function atmosphere(scene:T.Scene){
  #include <colorspace_fragment>
  }`});
  const mist=new T.Mesh(new T.BoxGeometry(38,6,38),mistMaterial);mist.position.y=3;group.add(mist);
- return {quality(q:string){group.visible=false;mist.visible=false;mistUniforms.steps.value=8;material.opacity=0;},update(time:number){mistUniforms.time.value=time*.001;}};
+ return {quality(q:string){group.visible=q==='high'||q==='ultra';mist.visible=q==='ultra';mistUniforms.steps.value=12;material.opacity=q==='ultra'?.09:.045;},update(time:number){mistUniforms.time.value=time*.001;}};
 
 }
 
@@ -76,7 +77,7 @@ export function jungle(scene:T.Scene){
  const bark=new T.MeshStandardMaterial({color:0x59432c,roughness:1,...surfaceMaps('wood')});
  const leaf=new T.MeshStandardMaterial({color:0x416b32,roughness:1,...surfaceMaps('leaf'),emissive:0x253d12,emissiveIntensity:.18});
  const trunk=new T.CylinderGeometry(.16,.36,1,10),crown=new T.IcosahedronGeometry(1,2),farCrown=new T.IcosahedronGeometry(1,0);
- const palmGeo=new T.BufferGeometry();const verts:number[]=[];for(let j=0;j<18;j++){const t=.08+j*.048;for(const side of [-1,1]){const w=side*.24*Math.sin(Math.PI*t),y=.35*Math.sin(Math.PI*t)-.3*t*t;verts.push(0,y,t,w,y-.12,t+.13,0,y,t+.05);}}palmGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3));palmGeo.setAttribute('uv',new T.Float32BufferAttribute(verts.filter((_,i)=>i%3!==1).map(v=>v+.5),2));palmGeo.computeVertexNormals();const palmMat=new T.MeshStandardMaterial({color:0x537b36,side:T.DoubleSide,roughness:.9});const fernGeo=new T.PlaneGeometry(.3,1,1,4);fernGeo.translate(0,.5,0);const dummy=new T.Object3D(),color=new T.Color();let quality='medium';
+ const palmGeo=new T.BufferGeometry();const verts:number[]=[];for(let j=0;j<18;j++){const t=.08+j*.048;for(const side of [-1,1]){const w=side*.24*Math.sin(Math.PI*t),y=.35*Math.sin(Math.PI*t)-.3*t*t;verts.push(0,y,t,w,y-.12,t+.13,0,y,t+.05);}}palmGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3));palmGeo.setAttribute('uv',new T.Float32BufferAttribute(verts.filter((_,i)=>i%3!==1).map(v=>v+.5),2));palmGeo.computeVertexNormals();const palmMat=new T.MeshStandardMaterial({color:0x537b36,side:T.DoubleSide,roughness:.9});const fernGeo=new T.PlaneGeometry(.3,1,1,4);fernGeo.translate(0,.5,0);const dummy=new T.Object3D(),color=new T.Color();let quality='medium';const wind={value:0},scatter={value:.12};configureScattering(leaf,'leaf',scatter,wind);configureScattering(palmMat,'palm',scatter,wind);
  const stream=directionalChunks(scene,32,(cx,cz)=>{
  const group=new T.Group();let seed=(Math.imul(cx,73856093)^Math.imul(cz,19349663)^1907)>>>0;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -89,7 +90,7 @@ export function jungle(scene:T.Scene){
  for(let i=0;i<32;i++){const x=(cx+rand())*32,z=(cz+rand())*32;if(Math.abs(x)>500||Math.abs(z)>500||inRiver(x,z,2)||!(x<-44||x>40||z<-38||z>47))continue;for(let j=0;j<8;j++){dummy.position.set(x,.03+Math.max(0,ridgeHeight(x,z)-.15),z);dummy.rotation.set(.8,j*Math.PI/4,0);dummy.scale.set(.7,.6+rand()*.5,1);dummy.updateMatrix();ferns.setMatrixAt(nf++,dummy.matrix);}}palms.count=np;ferns.count=nf;trunks.count=far.count=nt;crowns.count=nc;for(const m of [trunks,crowns,far,palms,ferns]){m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();group.add(m);}
  return {object:group,dispose(){trunks.dispose();crowns.dispose();far.dispose();palms.dispose();ferns.dispose();},lod(d){const near=d<=(quality==='high'?2:1.4);trunks.visible=true;crowns.visible=near;far.visible=!near;palms.visible=near;ferns.visible=near&&quality!=='low';trunks.castShadow=crowns.castShadow=near&&quality!=='low';}};
  },48);
- return {quality(q:string){quality=q;},update(now:number,camera:T.Camera){stream.update(now,camera,quality==='high'?5:4,1);},get loaded(){return stream.loaded;},get visible(){return stream.visible;}};
+ return {quality(q:string){quality=q;scatter.value=q==='low'?0:.12;},update(now:number,camera:T.Camera){wind.value=quality==='low'?0:now*.001;stream.update(now,camera,quality==='high'?5:4,1);},get loaded(){return stream.loaded;},get visible(){return stream.visible;}};
 }
 
 const surfaceCache=new Map<string,{normalMap:T.DataTexture;roughnessMap:T.DataTexture;map:T.DataTexture}>();
@@ -153,7 +154,7 @@ export function configureScattering(material:T.MeshStandardMaterial,kind:Scatter
    vec3 attenuation=exp(-btrAbsorption*thick);
    float visibility=1.0;
    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-    visibility=getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+    visibility=1.0;
    #endif
    outgoingLight+=diffuseColor.rgb*attenuation*btrScatter*(back*(.3+.7*phase)+wrap*.12)*visibility;
    #include <opaque_fragment>`);
