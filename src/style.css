@@ -79,3 +79,14 @@ button.selected,#constructionButton,#confirmBuild{background:var(--gold);color:v
 #intro [hidden]{display:none!important}
 @media(max-width:600px) and (orientation:portrait){#intro{justify-content:flex-end;background:linear-gradient(0deg,#0d1617f5 8%,#0d161799 45%,transparent 90%)}#intro .intro-panel{margin:0 0 max(12px,env(safe-area-inset-bottom));gap:12px}}
 @media(max-height:480px) and (orientation:landscape){#intro{justify-content:flex-start}#intro .intro-panel{padding:8px;gap:8px}#intro h1{font-size:42px}#intro nav{margin-top:0}}
+
+/* Vertical resource rail, separate from graphics and action controls. */
+.hud{top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:auto;width:max-content;padding:6px 9px;display:block;pointer-events:none}
+.hud>small,.hud>strong{display:none}
+#inventory{display:grid;grid-template-columns:1fr;gap:4px;max-width:none;font-variant-numeric:tabular-nums}
+#inventory .resource{display:flex;align-items:center;gap:8px;min-height:24px;white-space:nowrap}
+#inventory .desktop-only{display:none}
+#inventory .mobile-only{display:inline-flex}
+#inventory .hud-icon{width:19px;height:19px;color:var(--gold)}
+#objective{top:calc(max(8px,env(safe-area-inset-top)) + 158px);left:max(8px,env(safe-area-inset-left));max-width:min(240px,60vw)}
+@media(pointer:coarse) and (orientation:landscape){#inventory .resource{min-height:19px}#inventory{gap:2px}#objective{top:calc(max(8px,env(safe-area-inset-top)) + 123px)}}
