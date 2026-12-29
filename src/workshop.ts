@@ -9,11 +9,25 @@ export const catalog=[
  {id:'braider',shop:'fiber',name:'Trenzadora',price:6,recipe:3}
 ] as const;
 export type MachineId=typeof catalog[number]['id'];
-export interface InstalledMachine {id:MachineId;x:number;z:number;rotation:number;remaining:number}
+export interface InstalledMachine {id:MachineId;x:number;z:number;rotation:number;remaining:number;input:number;output:number;storageLevel:number;speedLevel:number}
+const capacities=[20,40,80,160,320];
+const speeds=[1,.8,.6,.4,.25];
+const costs=[50,150,400,1000];
+export const capacity=(m:InstalledMachine)=>capacities[m.storageLevel];
+export const recipeFor=(m:InstalledMachine)=>recipes[catalog.find(c=>c.id===m.id)!.recipe];
+export const duration=(m:InstalledMachine)=>recipeFor(m).seconds*speeds[m.speedLevel];
+export const upgradeCost=(m:InstalledMachine,k:'storageLevel'|'speedLevel')=>costs[m[k]];
+export function port(m:InstalledMachine,side:'input'|'output'){const d=side==='input'?-1.25:1.25;return {x:m.x+d*Math.cos(m.rotation),z:m.z-d*Math.sin(m.rotation)};}
 export class Workshop {
  installed:InstalledMachine[]=[];
  constructor(private economy:Economy){}
- buy(id:MachineId,x:number,z:number,rotation:number){const m=catalog.find(m=>m.id===id);if(!m||this.economy.coins<m.price)return false;this.economy.coins-=m.price;this.installed.push({id,x,z,rotation,remaining:0});return true;}
- start(m:InstalledMachine){const info=catalog.find(c=>c.id===m.id);if(!info||m.remaining>0)return false;const r=recipes[info.recipe];if(this.economy.level<r.level||this.economy.inventory[r.input]<r.amount)return false;this.economy.inventory[r.input]-=r.amount;m.remaining=r.seconds;return true;}
- tick(dt:number){let changed=false;for(const m of this.installed){if(m.remaining<=0)continue;m.remaining=Math.max(0,m.remaining-dt);if(m.remaining===0){const info=catalog.find(c=>c.id===m.id)!;this.economy.inventory[recipes[info.recipe].output]++;changed=true;}}return changed;}
+ buy(id:MachineId,x:number,z:number,rotation:number){const c=catalog.find(m=>m.id===id);if(!c||![x,z,rotation].every(Number.isFinite)||this.economy.coins<c.price)return false;this.economy.coins-=c.price;this.installed.push({id,x,z,rotation,remaining:0,input:0,output:0,storageLevel:0,speedLevel:0});return true;}
+ restore(v:Partial<InstalledMachine>){if(!catalog.some(c=>c.id===v.id)||![v.x,v.z,v.rotation,v.remaining].every(Number.isFinite))return undefined;const level=(n:unknown)=>typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<=4?n:0;const m={...v,storageLevel:level(v.storageLevel),speedLevel:level(v.speedLevel)} as InstalledMachine;const count=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)?Math.max(0,Math.min(capacity(m),n)):0;m.input=count(v.input);m.output=count(v.output);m.remaining=Math.max(0,Math.min(recipeFor(m).seconds,m.remaining));this.installed.push(m);return m;}
+ accept(m:InstalledMachine,material:Material,n:number){if(!this.installed.includes(m)||material!==recipeFor(m).input||!Number.isSafeInteger(n)||n<=0)return 0;const amount=Math.min(n,capacity(m)-m.input);m.input+=amount;return amount;}
+ extract(m:InstalledMachine,material:Material,n:number){if(!this.installed.includes(m)||material!==recipeFor(m).output||!Number.isSafeInteger(n)||n<=0)return 0;const amount=Math.min(n,m.output);m.output-=amount;return amount;}
+ deposit(m:InstalledMachine){if(!this.installed.includes(m))return 0;const k=recipeFor(m).input;const n=this.accept(m,k,this.economy.inventory[k]);this.economy.inventory[k]-=n;return n;}
+ collect(m:InstalledMachine){if(!this.installed.includes(m))return 0;const k=recipeFor(m).output;const n=this.extract(m,k,m.output);this.economy.inventory[k]+=n;return n;}
+ start(m:InstalledMachine){return this.deposit(m)>0;}
+ upgrade(m:InstalledMachine,k:'storageLevel'|'speedLevel'){if(!this.installed.includes(m))return false;const cost=upgradeCost(m,k);if(cost===undefined||this.economy.coins<cost)return false;this.economy.coins-=cost;m[k]++;return true;}
+ tick(dt:number){if(!Number.isFinite(dt)||dt<=0)return false;let changed=false;for(const m of this.installed){const r=recipeFor(m);let time=dt;while(time>0){if(m.remaining===0){if(this.economy.level<r.level||m.input<r.amount||m.output>=capacity(m))break;m.input-=r.amount;m.remaining=duration(m);changed=true;}if(m.output>=capacity(m))break;const step=Math.min(time,m.remaining);m.remaining-=step;time-=step;if(m.remaining===0){m.output++;changed=true;}}}return changed;}
 }
