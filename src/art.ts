@@ -9,7 +9,7 @@ export function atmosphere(scene:T.Scene){
  const ctx=canvas.getContext('2d')!;
  const gradient=ctx.createLinearGradient(0,0,0,256);
  gradient.addColorStop(0,'rgba(255,225,164,0)');gradient.addColorStop(.2,'rgba(255,225,164,.45)');gradient.addColorStop(1,'rgba(255,225,164,0)');
- ctx.fillStyle=gradient;ctx.fillRect(0,0,64,256);
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,64,256);ctx.globalCompositeOperation='destination-in';const edge=ctx.createLinearGradient(0,0,64,0);edge.addColorStop(0,'transparent');edge.addColorStop(.5,'white');edge.addColorStop(1,'transparent');ctx.fillStyle=edge;ctx.fillRect(0,0,64,256);
  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
  const material=new T.MeshBasicMaterial({map:texture,transparent:true,opacity:.13,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
  const geometry=new T.PlaneGeometry(2,15);
@@ -31,8 +31,8 @@ export function jungle(scene:T.Scene){
  let seed=1907;
  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  const group=new T.Group();scene.add(group);
- const bark=new T.MeshStandardMaterial({color:0x59432c,roughness:.94});
- const leaf=new T.MeshStandardMaterial({color:0x416b32,roughness:.82,side:T.DoubleSide,emissive:0x253d12,emissiveIntensity:.18});
+ const bark=new T.MeshStandardMaterial({color:0x59432c,roughness:1,...surfaceMaps('wood')});
+ const leaf=new T.MeshStandardMaterial({color:0x416b32,roughness:1,...surfaceMaps('leaf'),side:T.DoubleSide,emissive:0x253d12,emissiveIntensity:.18});
  const rootGeo=new T.CylinderGeometry(.045,.22,1,6);
  const trunkGeo=new T.CylinderGeometry(.16,.36,1,8);
  const crownGeo=new T.IcosahedronGeometry(1,2);
@@ -91,4 +91,25 @@ export function jungle(scene:T.Scene){
  const full=[nt,nr,nc,nb,np,nf,ng,nv];const meshes=[trunks,roots,crowns,blades,palms,fronds,ferns,vines];
  meshes.forEach((m,i)=>{m.count=full[i];m.castShadow=i===0||i===1||i===2||i===4;m.receiveShadow=true;m.instanceMatrix.needsUpdate=true;group.add(m);});
  return {quality(q:string){const factor=q==='low'?.45:q==='medium'?.75:1;meshes.forEach((m,i)=>{m.count=Math.floor(full[i]*factor);m.castShadow=q!=='low'&&(i===0||i===1||i===2||i===4);});},update(time:number){wind.value=time*.001;}};
+}
+
+const surfaceCache=new Map<string,{normalMap:T.DataTexture;roughnessMap:T.DataTexture;map:T.DataTexture}>();
+export function surfaceMaps(kind:'stone'|'wood'|'leaf'|'soil'){
+ const cached=surfaceCache.get(kind);if(cached)return cached;
+ const n=128,h=new Float32Array(n*n),normal=new Uint8Array(n*n*4),rough=new Uint8Array(n*n*4),albedo=new Uint8Array(n*n*4);
+ const tau=Math.PI*2;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const u=x/n*tau,v=y/n*tau;
+  const noise=Math.sin(u*13+Math.cos(v*7))*Math.cos(v*11+Math.sin(u*5));
+  h[y*n+x]=kind==='wood'?.5+.25*Math.sin(u*19+Math.sin(v*2)*2)+.1*noise:kind==='leaf'?.5+.16*Math.cos(u*12+Math.sin(v*4))+.08*noise:.5+.18*Math.sin(u*5+v*3)*Math.cos(v*7-u*2)+.12*noise;
+ }
+ const sample=(x:number,y:number)=>h[((y+n)%n)*n+(x+n)%n];
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=(y*n+x)*4,k=sample(x,y),dx=(sample(x-1,y)-sample(x+1,y))*2,dy=(sample(x,y-1)-sample(x,y+1))*2,l=Math.hypot(dx,dy,1);
+  normal.set([(dx/l*.5+.5)*255,(dy/l*.5+.5)*255,(1/l*.5+.5)*255,255],i);
+  const r=Math.round(255*T.MathUtils.clamp((kind==='leaf'?.65:.9)+(k-.5)*.3,0,1));rough.set([r,r,r,255],i);
+  const a=Math.round(255*(.7+k*.3));albedo.set([a,a,a,255],i);
+ }
+ const tex=(data:Uint8Array,srgb=false)=>{const t=new T.DataTexture(data,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.needsUpdate=true;return t;};
+ const maps={normalMap:tex(normal),roughnessMap:tex(rough),map:tex(albedo,true)};surfaceCache.set(kind,maps);return maps;
 }
