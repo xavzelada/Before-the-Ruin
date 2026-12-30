@@ -12,7 +12,7 @@ function maps(rock:boolean){
 }
 export function naturalMaterial(rock:boolean){
  const material=new T.MeshStandardMaterial({color:0xffffff,vertexColors:rock,...maps(rock),normalScale:new T.Vector2(.65,.65),roughness:.98});
- material.customProgramCacheKey=()=> 'btr-triplanar-v1-'+rock;
+ material.customProgramCacheKey=()=> 'btr-triplanar-v2-'+rock;
  material.onBeforeCompile=shader=>{
  shader.vertexShader='varying vec3 btrWorld; varying vec3 btrN;\n'+shader.vertexShader;
  shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
@@ -28,8 +28,8 @@ export function naturalMaterial(rock:boolean){
  vec3 p=btrWorld*${rock?'0.8':'0.48'};
  vec4 tx=texture2D(map,p.yz),ty=texture2D(map,p.xz),tz=texture2D(map,p.xy);
  vec4 tex=tx*w.x+ty*w.y+tz*w.z;
- float patch=sin(btrWorld.x*.23+sin(btrWorld.z*.19))*sin(btrWorld.z*.31);
- float moss=smoothstep(.12,.65,patch+tex.r*.25)*w.y;
+ float mossPattern=sin(btrWorld.x*.23+sin(btrWorld.z*.19))*sin(btrWorld.z*.31);
+ float moss=smoothstep(.12,.65,mossPattern+tex.r*.25)*w.y;
  tex.rgb*=mix(vec3(1.),vec3(.72,.86,.56),moss*${rock?'0.23':'0.48'});
  diffuseColor*=tex;
  #endif`);
